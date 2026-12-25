@@ -33,3 +33,5 @@ hsr-export*.json
 !.vscode/extensions.json
 .claude/settings.local.json
 .taste-skill/
+
+BRIEF.md
