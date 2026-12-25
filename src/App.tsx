@@ -1,73 +1,68 @@
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router'
+import { Characters } from './pages/Characters'
+import { Home } from './pages/Home'
+import { Mine } from './pages/Mine'
+import { useRoster } from './roster/store'
 import Stage from './scene/Stage'
-import { port } from './scene/ship/Ship'
 import { trackMouse } from './state/input'
-import { skipFade, study, useStage } from './state/stage'
-import { Magnetic } from './ui/Magnetic'
+import { arrived, skipFade, study, useStage } from './state/stage'
+import { Cursor } from './ui/Cursor'
 
 const DevPanel = import.meta.env.DEV ? lazy(() => import('./scene/DevPanel')) : null
 
-/** Outside: the ship and one label, tied to its docking port by a thin line. */
-function Outside({ shown }: { shown: boolean }) {
-  const { go, point } = useStage.getState()
-  const box = useRef<HTMLDivElement>(null)
-  const line = useRef<SVGPolylineElement>(null)
-  const dot = useRef<SVGCircleElement>(null)
-  useEffect(() => {
-    port.moved = () => {
-      const r = box.current!.getBoundingClientRect()
-      const y = r.top + r.height / 2
-      const bend = Math.max(port.x + 12, Math.min(r.left - 28, port.x + Math.abs(y - port.y) + 12))
-      line.current!.setAttribute('points', `${port.x},${port.y} ${bend},${y} ${r.left},${y}`)
-      dot.current!.setAttribute('cx', String(port.x))
-      dot.current!.setAttribute('cy', String(port.y))
-    }
-    return () => void (port.moved = () => {})
-  }, [])
-  return (
-    <section className="layer outside" data-shown={shown} inert={!shown} aria-label="Outside the ship">
-      <svg className="leader" aria-hidden="true"><polyline ref={line} /><circle ref={dot} r="3" /></svg>
-      <div ref={box} className="board">
-        <Magnetic
-          onClick={() => go('observatory')}
-          onPointerEnter={() => point(true)}
-          onPointerLeave={() => point(false)}
-          onFocus={(e) => e.currentTarget.matches(':focus-visible') && point(true)}
-          onBlur={() => point(false)}
-        >
-          Board
-        </Magnetic>
-      </div>
-    </section>
-  )
-}
-
-function Inside({ shown }: { shown: boolean }) {
-  return (
-    <section className="layer inside" data-shown={shown} inert={!shown}>
-      <div className="room-text">
-        <h1>Observatory</h1>
-        <p>Characters and banners that are on their way.</p>
-        <Magnetic className="quiet" onClick={() => useStage.getState().go('ship')}>Outside view</Magnetic>
-      </div>
-    </section>
-  )
+function Missing() {
+  return <main className="page"><div className="empty"><h1>There is no such page</h1><p><Link to="/">Go home</Link></p></div></main>
 }
 
 export function App() {
+  const { pathname } = useLocation()
+  const home = pathname === '/'
   const place = useStage((s) => s.place)
   const hover = useStage((s) => s.hover)
+  const problem = useRoster((s) => s.problem)
+  const status = useRoster((s) => s.status)
+  const [scrolled, setScrolled] = useState(false)
   useEffect(trackMouse, [])
+  useEffect(() => {
+    const look = () => setScrolled(window.scrollY > 60)
+    window.addEventListener('scroll', look, { passive: true })
+    return () => window.removeEventListener('scroll', look)
+  }, [])
+  useEffect(() => void useRoster.getState().load(), [])
+
+  // the scene follows the address: the ship until I have been inside, then the room
+  useEffect(() => {
+    const now = useStage.getState().place
+    if (!home) useStage.getState().go('page')
+    else if (now === 'page') useStage.getState().go(arrived() ? 'observatory' : 'ship')
+  }, [home])
+  const page = `/${pathname.split('/')[1]}`
+  useEffect(() => void window.scrollTo(0, 0), [page])
+
   return (
-    <main onPointerDownCapture={skipFade} data-pointing={hover && place === 'ship'}>
+    <div className="app" data-scrolled={scrolled} data-pointing={hover && place === 'ship'} onPointerDownCapture={skipFade}>
       <Stage />
       {study === null && (
         <>
-          <Outside shown={place === 'ship'} />
-          <Inside shown={place === 'observatory'} />
+          <nav className="nav" aria-label="Pages">
+            <NavLink to="/" end>Home</NavLink>
+            <NavLink to="/characters">All characters</NavLink>
+            <NavLink to="/mine">My characters</NavLink>
+          </nav>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/characters/:id?" element={<Characters />} />
+            <Route path="/mine/:id?" element={<Mine />} />
+            <Route path="*" element={<Missing />} />
+          </Routes>
+          {problem && status === 'ready' && (
+            <div className="problem" role="alert"><p>{problem}</p><button type="button" className="text-button" onClick={useRoster.getState().dismiss}>Dismiss</button></div>
+          )}
+          <Cursor />
         </>
       )}
-      {DevPanel && study === null && <Suspense><DevPanel /></Suspense>}
-    </main>
+      {DevPanel && study === null && home && <Suspense><DevPanel /></Suspense>}
+    </div>
   )
 }

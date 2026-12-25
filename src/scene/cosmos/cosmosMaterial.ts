@@ -37,6 +37,7 @@ void main() {
 const fragmentShader = /* glsl */ `
 uniform vec3 uDeep, uBody, uCool, uAccent;
 uniform float uTime, uGain, uScale, uWarp, uContrast, uAccentAmount, uGrain, uGrainSize, uStars, uAspect, uHaze;
+uniform vec2 uCenter;
 uniform vec3 uFade; // glow only: centre height or radius fade, see below
 varying vec3 vWorld;
 varying vec3 vLocal;
@@ -112,7 +113,7 @@ void main() {
     } else c = cosmos(vLocal * uFade.x);
   #endif
   #ifdef SKY
-    vec2 s = vScreen * vec2(uAspect, 1.0);
+    vec2 s = (vScreen - uCenter) * vec2(uAspect, 1.0);
     // a slanted bank of colour, uneven at its edges
     s = mat2(0.86, -0.5, 0.5, 0.86) * s;
     float edge = soft(vec3(s * 1.6, uTime * 2.0)) - 0.5;
@@ -156,6 +157,7 @@ export function makeCosmosMaterial(mode: CosmosMode, fade: [number, number, numb
       uGrainSize: { value: 1 },
       uStars: { value: 0 },
       uAspect: { value: 1 },
+      uCenter: { value: new THREE.Vector2() },
       uHaze: { value: 1 },
       uFade: { value: new THREE.Vector3(...fade) },
     },

@@ -1,0 +1,9 @@
+{
+  "about": "Characters that are playable but not yet in the StarRailRes data. An entry is ignored once that data has a character with the same name and path, and its roster record moves to the new ID.",
+  "source": "https://honkai-star-rail.fandom.com/wiki/Character/List",
+  "read": "2026-12-25",
+  "characters": [
+    { "id": "ellen", "name": "Ellen", "path": "Destruction", "element": "Ice", "rarity": 5, "release": "4.8" },
+    { "id": "astra-yao", "name": "Astra Yao", "path": "Harmony", "element": "Quantum", "rarity": 5, "release": "4.8" }
+  ]
+}

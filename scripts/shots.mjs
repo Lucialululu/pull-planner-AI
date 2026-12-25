@@ -8,6 +8,7 @@ import { chromium } from 'playwright'
 const wanted = process.argv.slice(2)
 const want = (n) => !wanted.length || wanted.includes(n)
 const out = 'screenshots'
+const base = process.env.SHOTS_URL ?? 'http://127.0.0.1:5173'
 mkdirSync(out, { recursive: true })
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
 let failed = false
@@ -19,7 +20,7 @@ async function open(query, viewport = { width: 1440, height: 900 }, options = {}
     if (m.type() === 'error') { failed = true; console.log('[error]', m.text().slice(0, 1500)) }
     else if (m.text().includes('segments')) console.log(m.text())
   })
-  await page.goto(`http://127.0.0.1:5173/${query}`, { waitUntil: 'networkidle' })
+  await page.goto(`${base}/${query}`, { waitUntil: 'networkidle' })
   await page.addStyleTag({ content: '[id^="leva"], .leva-c-kWgxhW { display: none !important }' })
   await page.waitForTimeout(3200)
   return page
@@ -57,6 +58,14 @@ if (want('fade')) {
 if (want('small')) for (const q of ['', '?place=observatory']) {
   const p = await open(q, { width: 430, height: 860 })
   await shot(p, `small-${q ? 'observatory' : 'ship'}`)
+  await p.close()
+}
+for (const [name, path, viewport] of [
+  ['characters', 'characters'], ['panel', 'characters/1310'], ['mine', 'mine'],
+  ['small-characters', 'characters', { width: 430, height: 860 }], ['small-mine', 'mine', { width: 430, height: 860 }],
+]) if (want(name)) {
+  const p = await open(path, viewport)
+  await shot(p, name)
   await p.close()
 }
 await browser.close()

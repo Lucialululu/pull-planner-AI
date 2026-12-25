@@ -4,27 +4,35 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev.mjs",
     "build": "tsc --noEmit && vite build",
-    "start": "npm run build && vite preview",
+    "start": "npm run build && node --disable-warning=ExperimentalWarning server/index.ts",
     "typecheck": "tsc --noEmit",
-    "shots": "node scripts/shots.mjs"
+    "shots": "node scripts/shots.mjs",
+    "sync": "node --disable-warning=ExperimentalWarning server/sync.ts",
+    "test": "node --test --disable-warning=ExperimentalWarning test/*.test.ts"
   },
   "engines": {
     "node": ">=23.6"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
+    "@hono/node-server": "^2.2.0",
     "@react-three/fiber": "^9.8.2",
     "gsap": "^3.15.1",
+    "hono": "^5.0.5",
     "leva": "^0.10.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-router": "^8.5.5",
+    "sharp": "^0.35.6",
     "three": "^0.187.0",
+    "zod": "^4.6.7",
     "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@fontsource-variable/mona-sans": "^5.3.1",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",

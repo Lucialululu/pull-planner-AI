@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { mouse, still } from '../state/input'
 import { fade, useStage, wake, type PlaceName } from '../state/stage'
 import { Observatory } from './observatory/Observatory'
+import { PageSky } from './PageSky'
 import { places, type Frame } from './place'
 import { config } from './scene.config'
 import { Ship } from './ship/Ship'
@@ -43,8 +44,8 @@ function Director({ onSlow }: { onSlow: () => void }) {
   const now = useMemo(
     () => ({
       time: 0, mx: 0, my: 0, slow: 0,
-      awake: { ship: 0, observatory: 0 } as Record<PlaceName, number>,
-      reveal: { ship: 0, observatory: 0 } as Record<PlaceName, number>,
+      awake: { ship: 0, observatory: 0, page: 0 } as Record<PlaceName, number>,
+      reveal: { ship: 0, observatory: 0, page: 1 } as Record<PlaceName, number>,
       size: new THREE.Vector2(),
     }),
     [],
@@ -57,6 +58,10 @@ function Director({ onSlow }: { onSlow: () => void }) {
       mixer.material.dispose()
     }
   }, [invalidate, mixer])
+
+  // one last picture when the scene comes to rest
+  const settled = useStage((s) => s.settled)
+  useEffect(() => void invalidate(), [settled, invalidate])
 
   useFrame((state, delta) => {
     // a hidden tab pauses the loop; do not jump when it comes back
@@ -118,19 +123,31 @@ export default function Stage() {
     return () => still.removeEventListener('change', change)
   }, [])
   const limit = [2, 1.5, 1][step]
+  const place = useStage((s) => s.place)
+  const settled = useStage((s) => s.settled)
+  const homeNeeded = useStage((s) => s.homeNeeded)
+  const resting = calm || (place === 'page' && settled)
+  useEffect(() => {
+    // behind a page the sky scrolls away with the heading
+    const el = document.querySelector<HTMLElement>('.stage')
+    const follow = () => { if (el) el.style.transform = place === 'page' && window.scrollY ? `translateY(${-window.scrollY}px)` : '' }
+    follow()
+    window.addEventListener('scroll', follow, { passive: true })
+    return () => window.removeEventListener('scroll', follow)
+  }, [place])
   return (
     <Canvas
       className="stage"
       flat
       dpr={Math.min(window.devicePixelRatio, limit)}
-      // with reduced motion nothing moves by itself, so nothing is drawn until something changes
-      frameloop={calm ? 'demand' : 'always'}
+      // on pages and with reduced motion nothing moves by itself, so nothing is drawn until something changes
+      frameloop={resting ? 'demand' : 'always'}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       camera={{ near: 0.5, far: 80 }}
       onCreated={({ gl }) => gl.setClearColor('#000', 1)}
     >
-      <Ship />
-      <Observatory />
+      <PageSky />
+      {homeNeeded && <><Ship /><Observatory /></>}
       <Director onSlow={() => setStep((s) => Math.min(2, s + 1))} />
     </Canvas>
   )
