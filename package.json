@@ -31,6 +31,7 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@fontsource-variable/hubot-sans": "^6.0.0",
     "@fontsource-variable/mona-sans": "^5.3.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

@@ -5,14 +5,14 @@ import { still } from './input'
 import { spotOf } from './spots'
 
 export type PlaceName = 'ship' | 'inside' | 'tunnel'
-/** What the camera looks at inside: a part of the room (0 is all of it), filling the window or the top of a page. */
+/** What the camera looks at inside: one of the rooms (0 is the lobby), filling the window or the top of a page. */
 export type View = { spot: number; page: boolean }
 
 const params = new URLSearchParams(location.search)
-/** Dev only: ?study=<pitch>,<yaw> in degrees shows the ship alone and still, ?inside starts in the room. */
+/** Dev only: ?study=<pitch>,<yaw> in degrees shows the ship alone and still, ?inside starts in the lobby. */
 export const study = import.meta.env.DEV && params.has('study') ? params.get('study')!.split(',').map(Number) : null
 
-// once inside, home shows the room for the rest of the browser session
+// once inside, home shows the lobby for the rest of the browser session
 const ARRIVED = 'arrived'
 const arrived = () => sessionStorage.setItem(ARRIVED, 'yes')
 if (location.pathname !== '/' || (import.meta.env.DEV && params.has('inside'))) arrived()
@@ -22,7 +22,7 @@ const viewOf = (path: string): View => ({ spot: spotOf(path), page: path !== '/'
 type Stage = {
   place: PlaceName
   view: View
-  /** what the mouse or the keyboard points at: the ship, a part of the room, or one of the news boards */
+  /** what the mouse or the keyboard points at: the ship, a room, or one of the news boards */
   hover: string | null
   /** nothing is moving between places */
   settled: boolean
@@ -80,20 +80,21 @@ function rest() {
 
 // ---------------------------------------------------------------- moving about inside
 
-/** The scene follows the address: from any part of the room straight to another. */
+/** The scene follows the address. */
 export function show(path: string) {
   const view = viewOf(path)
-  const { place, view: old } = useStage.getState()
+  const { place, view: old, settled } = useStage.getState()
   if (view.spot === old.spot && view.page === old.page) return
   if (jump.mode) endJump()
   moving?.kill()
-  if (place === 'inside' && !still.matches) {
+  // between the lobby and a room the camera flies through the doorway; from room to room the picture changes over
+  if (place === 'inside' && settled && !still.matches && (!view.spot || !old.spot || view.spot === old.spot)) {
     Object.assign(flight, { t: 0, start: true })
     useStage.setState({ view, hover: null, settled: false })
     moving = gsap.to(flight, { t: 1, duration: config.motion.fly, ease: 'power3.inOut', onUpdate: () => wake.invalidate(), onComplete: rest })
   } else {
     flight.t = 1
-    startFade(place, old, still.matches ? 0.3 : config.motion.crossfade)
+    startFade(place, old, still.matches ? 0.3 : place === 'inside' ? 0.55 : config.motion.crossfade)
     arrived()
     useStage.setState({ place: 'inside', view, hover: null })
   }

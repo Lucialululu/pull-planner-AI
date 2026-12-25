@@ -4,7 +4,8 @@ import { board, jump, study, useStage } from '../../state/stage'
 import { still } from '../../state/input'
 import { makeCosmosMaterial, syncCosmosMaterial } from '../cosmos/cosmosMaterial'
 import { jumpFov } from '../jump/Tunnel'
-import { blackFill, makeLineMaterial, syncLineMaterial } from '../lines/lineMaterial'
+import { makeLineMaterial, syncLineMaterial } from '../lines/lineMaterial'
+import { makeSurfaceMaterial, setLamps, syncSurface } from '../lines/surfaceMaterial'
 import { places } from '../place'
 import { config } from '../scene.config'
 import { buildShip, ENGINES, PORT } from './buildShip'
@@ -19,12 +20,13 @@ const PLUME = 1.9
 export function Ship() {
   const group = useRef<THREE.Group>(null!)
   const body = useRef<THREE.Group>(null!)
-  const { built, lines, sky, windows, dome, ember, engines, plume, plumeShape } = useMemo(() => {
+  const { built, lines, skin, sky, windows, dome, ember, engines, plume, plumeShape } = useMemo(() => {
     const built = buildShip()
     if (import.meta.env.DEV) console.info(`ship: ${built.segments} line segments`)
     return {
       built,
       lines: makeLineMaterial(),
+      skin: makeSurfaceMaterial(),
       sky: makeCosmosMaterial('sky', [0, config.ship.hazeSize, 0]),
       windows: makeCosmosMaterial('glow', [1.4, 1, -1]),
       dome: makeCosmosMaterial('glow', [0.5, 1, 0]),
@@ -37,6 +39,8 @@ export function Ship() {
 
   useLayoutEffect(() => {
     lines.uniforms.uRevealY.value.set(-6, 6.5)
+    // the engines light their own surroundings
+    setLamps(skin, ENGINES.map(({ at }) => ({ at: [at[0] * 1.4, at[1] + 0.8, at[2] - 0.6], reach: 3.4, power: 0.3, color: '#ff6a2c' })))
     const at = new THREE.Vector3()
     const turn = new THREE.Quaternion()
     // seen from behind and a little above, nose away from us
@@ -79,6 +83,7 @@ export function Ship() {
 
         syncLineMaterial(lines, c.near * back + gone, c.far * back + gone, c.lift, f)
         lines.uniforms.uReveal.value = f.reveal
+        syncSurface(skin, c.near * back + gone, 90, 1 - THREE.MathUtils.smoothstep(leave, 0.86, 1), f.dpr)
         lines.uniforms.uGain.value = (1 + c.boost * awake) * (1 - THREE.MathUtils.smoothstep(leave, 0.86, 1))
         for (const m of [sky, windows, dome, ember, engines, plume]) {
           syncCosmosMaterial(m, f.dpr)
@@ -110,7 +115,7 @@ export function Ship() {
       },
     })
     return () => void places.delete('ship')
-  }, [lines, sky, windows, dome, ember, engines, plume])
+  }, [lines, skin, sky, windows, dome, ember, engines, plume])
 
   const { point } = useStage.getState()
   const here = () => useStage.getState().place === 'ship' && !jump.mode
@@ -121,7 +126,7 @@ export function Ship() {
       </mesh>
       <group ref={body}>
         <group position-z={MIDDLE}>
-          <mesh geometry={built.fill} material={blackFill} frustumCulled={false} />
+          <mesh geometry={built.fill} material={skin} frustumCulled={false} />
           <mesh geometry={built.panes.windows} material={windows} />
           <mesh geometry={built.panes.dome} material={dome} />
           <mesh geometry={built.panes.ember} material={ember} />

@@ -70,10 +70,59 @@ function telescope(s: Sketch) {
   })
 }
 
-/** The telescope at the window: what is on its way. */
-export const TELESCOPE: [number, number] = [3.15, -4.55]
+const R = 9, FAR = -9.6, SIDES = 20
+/** The dome, from the low wall to its cap: radius and height. */
+const DOME: [number, number][] = [[R, 1.05], [R * 0.985, 2.7], [R * 0.9, 4.5], [R * 0.7, 6.2], [R * 0.4, 7.3], [1.1, 7.7]]
+
+/** A slanted console that stands at the wall. */
+function console_(s: Sketch) {
+  s.loft([-1.1, 1.1].map((x) => [[0.3, 0], [0.38, 0.62], [0.44, 0.78], [-0.3, 1.12], [-0.34, 0.9], [-0.26, 0]].map(([z, y]) => V(x, y, z))), { weight: 'contour', crease: 12 })
+  const face = (x: number, k: number) => V(x, 0.78 + 0.34 * k + 0.006, 0.44 - 0.74 * k + 0.004)
+  s.line([face(-0.98, 0.14), face(0.98, 0.14), face(0.98, 0.88), face(-0.98, 0.88)], 'detail', true)
+  for (let i = 0; i < 4; i++) s.line([face(-0.8, 0.3 + i * 0.14), face(-0.8 + [0.7, 0.95, 0.5, 0.8][i], 0.3 + i * 0.14)], 'hair')
+  s.sheet((u, v) => face(0.35 + 0.42 * u, 0.3 + 0.42 * v), 3, 3, 'ember')
+}
+
+/** The room of the telescope: a round floor under a dome of glass. */
 export function buildUpcoming() {
   const s = new Sketch()
-  s.at([TELESCOPE[0] - PIVOT.x, 0, TELESCOPE[1] - PIVOT.z], () => telescope(s))
+  const spot = (i: number, r: number, y: number) => { const a = ((i + 0.5) / SIDES) * Math.PI * 2; return V(Math.sin(a) * r, y, FAR + Math.cos(a) * r) }
+  // the way in is open; nothing is built above it
+  const open = (i: number) => i <= 1 || i >= SIDES - 2
+  s.solid(new THREE.CircleGeometry(R, SIDES, Math.PI / SIDES).rotateX(-Math.PI / 2).translate(0, 0, FAR), { silent: true, open: true })
+  s.solid(new THREE.PlaneGeometry(6.6, 1.6).rotateX(-Math.PI / 2).translate(0, -0.004, -0.8), { silent: true, open: true })
+  for (let i = 0; i < SIDES; i++) {
+    if (open(i)) continue
+    const side = (a: [number, number], b: [number, number]) => (u: number, v: number) => spot(i, a[0], a[1]).lerp(spot(i + 1, a[0], a[1]), u).lerp(spot(i, b[0], b[1]).lerp(spot(i + 1, b[0], b[1]), u), v)
+    // the low wall leans out, with a sill and a strip of light under it
+    s.sheet(side([R - 0.35, 0], [R - 0.05, 0.9]), 1, 1, { weight: 'edge' })
+    s.sheet(side([R - 0.32, 0.9], DOME[0]), 1, 1, { weight: 'edge' })
+    s.sheet((u, v) => side([R - 0.262, 0.3], [R - 0.248, 0.345])(0.06 + u * 0.88, v), 3, 1, 'ember')
+    for (let j = 0; j + 1 < DOME.length; j++) {
+      s.sheet(side(DOME[j], DOME[j + 1]), 1, 1, 'glass')
+      if (j) s.line([spot(i, DOME[j][0] - 0.02, DOME[j][1]), spot(i + 1, DOME[j][0] - 0.02, DOME[j][1])], 'detail')
+    }
+  }
+  // ribs carry the glass
+  for (let i = 0; i < SIDES; i++) {
+    if (open(i) && open((i + SIDES - 1) % SIDES)) continue
+    const wide = i % 2 ? 0.045 : 0.09, deep = i % 2 ? 0.12 : 0.26
+    const a = ((i + 0.5) / SIDES) * Math.PI * 2, across = V(Math.cos(a), 0, -Math.sin(a))
+    s.loft(DOME.map(([r, y], j) => {
+      const [pr, py] = DOME[Math.max(0, j - 1)], [nr, ny] = DOME[Math.min(DOME.length - 1, j + 1)]
+      const inward = new THREE.Vector2(-(ny - py), nr - pr).normalize()
+      const p = (w: number, d: number) => spot(i, r + inward.x * d, y + inward.y * d).addScaledVector(across, w)
+      return [p(-wide, 0), p(-wide, deep), p(wide, deep), p(wide, 0)]
+    }), { weight: i % 2 ? 'edge' : 'contour', crease: 14 })
+  }
+  s.at([0, 7.5, FAR], () => s.lathe([[1.2, 0.2], [1.2, 0], [0.8, -0.12], [0.8, 0.2]], { weight: 'contour', open: true, sides: SIDES * 2 }))
+  // rings and marks on the floor, like a dial
+  s.at([0, 0.006, FAR], () => {
+    for (const [r, w] of [[4.2, 'detail'], [6.6, 'hair'], [6.9, 'hair']] as const) s.ring(r, 0, w, 0, Math.PI * 2, 120)
+    s.around(72, (i) => s.line([[0, 0, 6.6], [0, 0, i % 6 ? 6.72 : 6.9]], 'hair'))
+    s.around(12, () => s.line([[0, 0, 4.2], [0, 0, 6.6]], 'hair'))
+  })
+  s.at([1.4 - PIVOT.x * 1.3, 0, FAR + 0.4 - PIVOT.z * 1.3], () => telescope(s), [0, 0, 0], 1.3)
+  for (const a of [-2.1, 2.3]) s.at([Math.sin(a) * 7.2, 0, FAR + Math.cos(a) * 7.2], () => console_(s), [0, a + Math.PI, 0])
   return s.build()
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-/** Line classes, strongest first. Widths and tones are in scene.config.ts. */
+/** Line classes, brightest first. They share one width; the tones are in scene.config.ts. */
 export const W = { section: 0, contour: 1, edge: 2, detail: 3, hair: 4 } as const
 export type Weight = keyof typeof W
 
@@ -24,13 +24,14 @@ export type Solid = {
 }
 
 /**
- * Collects simple shapes and turns them into two things: one black mesh that
+ * Collects simple shapes and turns them into two things: one dark mesh that
  * hides whatever is behind it, and one batch of line segments. Each segment
  * keeps the normals of the two faces beside it, so curved shapes get a true
  * outline from any angle.
  */
 export class Sketch {
   private fill: number[] = []
+  private facing: number[] = []
   private start: number[] = []
   private end: number[] = []
   private n1: number[] = []
@@ -86,6 +87,7 @@ export class Sketch {
       }
       n.normalize()
       this.fill.push(...a.toArray(), ...b.toArray(), ...c.toArray())
+      for (let k = 0; k < 3; k++) this.facing.push(n.x, n.y, n.z)
       if (o.silent) continue
       for (const [p, q] of [[a, b], [b, c], [c, a]]) {
         const kp = key(p)
@@ -211,7 +213,7 @@ export class Sketch {
     return this.solid(g, { ...o, paired })
   }
 
-  /** An open sheet from a grid of points. Goes to the black mesh, or to a named cosmos pane. */
+  /** An open sheet from a grid of points. Goes to the dark mesh, or to a named cosmos pane. */
   sheet(point: (u: number, v: number) => THREE.Vector3, nu: number, nv: number, target: Solid | string = {}) {
     const g = new THREE.PlaneGeometry(1, 1, nu, nv)
     const p = g.getAttribute('position')
@@ -222,7 +224,7 @@ export class Sketch {
     return typeof target === 'string' ? this.pane(target, g) : this.solid(g, { open: true, ...target })
   }
 
-  /** A surface that shows the cosmos instead of black. */
+  /** A surface that shows the cosmos instead of a dark face. */
   pane(name: string, geometry: THREE.BufferGeometry) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry
     const pos = g.getAttribute('position')
@@ -250,7 +252,7 @@ export class Sketch {
     add('aStyle', this.style, 2)
     lines.instanceCount = this.style.length / 2
     return {
-      fill: soup(this.fill),
+      fill: soup(this.fill).setAttribute('normal', new THREE.Float32BufferAttribute(this.facing, 3)),
       lines,
       panes: Object.fromEntries([...this.panes].map(([k, l]) => [k, soup(l)])) as Record<string, THREE.BufferGeometry>,
       segments: this.style.length / 2,

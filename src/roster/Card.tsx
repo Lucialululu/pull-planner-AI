@@ -11,11 +11,11 @@ export function Placeholder({ name }: { name: string }) {
   return (
     <svg className="placeholder" viewBox="0 0 200 250" aria-hidden="true">
       <g fill="none" stroke="currentColor">
-        <circle cx="100" cy="112" r="62" strokeWidth=".7" />
-        <circle cx="100" cy="112" r="74" strokeWidth=".4" strokeDasharray="1 5" />
-        <path d="M22 190 C70 176 122 132 150 40 C156 110 118 178 22 190Z" strokeWidth=".8" />
-        <path d="M34 188 C78 172 122 130 146 62" strokeWidth=".4" />
-        <path className="ember" d="M58 112 a42 42 0 0 1 42 -42" strokeWidth="1.6" />
+        <circle cx="100" cy="112" r="62" />
+        <circle cx="100" cy="112" r="74" strokeDasharray="1 5" />
+        <path d="M22 190 C70 176 122 132 150 40 C156 110 118 178 22 190Z" />
+        <path d="M34 188 C78 172 122 130 146 62" />
+        <path className="ember" d="M58 112 a42 42 0 0 1 42 -42" />
       </g>
       <text x="100" y="128" textAnchor="middle" fontSize="44">{letters}</text>
     </svg>

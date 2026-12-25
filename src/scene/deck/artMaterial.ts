@@ -27,12 +27,13 @@ export function makeArtMaterial(level: { value: number }) {
   })
 }
 
-/** The picture area of a frame, showing the middle of the square art. */
+/** The picture area of a frame, showing the middle of the square art; a wide one shows the upper part, where the face is. */
 export function artShape(slot: Slot) {
   const g = new THREE.ShapeGeometry(new THREE.Shape(outline(slot.w, slot.h, slot.cut, 0.075).map(([x, y]) => new THREE.Vector2(x, y))))
   const p = g.getAttribute('position')
   const uv = g.getAttribute('uv')
   const size = Math.max(slot.h * 1.02, slot.w * 1.44)
-  for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / size, 0.5 + (p.getY(i) - slot.h / 2) / size)
+  const up = slot.w > slot.h ? 0.09 : 0
+  for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / size, 0.5 + (p.getY(i) - slot.h / 2) / size + up)
   return g.translate(0, 0, 0.012)
 }

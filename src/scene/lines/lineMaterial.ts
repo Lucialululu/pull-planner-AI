@@ -9,10 +9,8 @@ attribute vec3 aN2;
 attribute vec2 aStyle; // weight class, kind
 uniform vec2 uSize;    // drawing buffer, in pixels
 uniform float uDpr;
-uniform float uWidth[5];
+uniform float uWidth;
 uniform float uTone[5];
-uniform float uSilhouette;
-uniform float uFarWidth;
 uniform float uFarTone;
 uniform float uLift;
 uniform float uNear;
@@ -61,9 +59,9 @@ void main() {
   bool atB = position.x > 0.5;
   float depth = smoothstep(uNear, uFar, length(atB ? b : a));
   int w = int(aStyle.x + 0.5);
-  float width = uWidth[w] * uDpr * mix(1.0, uFarWidth, depth) * (turns ? uSilhouette : 1.0);
+  float width = uWidth * uDpr;
   float shown = max(width, 1.0);
-  vTone = uTone[w] * mix(1.0, uFarTone, depth) * min(1.0, width) ;
+  vTone = uTone[w] * mix(1.0, uFarTone, depth) * min(1.0, width);
 
   // lines appear from the bottom up, each at a slightly different moment
   float h = (mix(aStart.y, aEnd.y, position.x) - uRevealY.x) / (uRevealY.y - uRevealY.x);
@@ -117,10 +115,8 @@ export function makeLineMaterial() {
     uniforms: {
       uSize: { value: new THREE.Vector2(1, 1) },
       uDpr: { value: 1 },
-      uWidth: { value: [1, 1, 1, 1, 1] },
+      uWidth: { value: 1 },
       uTone: { value: [1, 1, 1, 1, 1] },
-      uSilhouette: { value: 1 },
-      uFarWidth: { value: 1 },
       uFarTone: { value: 1 },
       uLift: { value: 0 },
       uNear: { value: 1 },
@@ -136,10 +132,8 @@ export function makeLineMaterial() {
 export function syncLineMaterial(m: THREE.ShaderMaterial, near: number, far: number, lift: number, f: { size: THREE.Vector2; dpr: number }) {
   const l = config.lines
   const u = m.uniforms
-  u.uWidth.value = [l.section, l.contour, l.edge, l.detail, l.hair]
+  u.uWidth.value = l.width
   u.uTone.value = [l.sectionTone, l.contourTone, l.edgeTone, l.detailTone, l.hairTone]
-  u.uSilhouette.value = l.silhouette
-  u.uFarWidth.value = l.farWidth
   u.uFarTone.value = l.farTone
   u.uLift.value = lift
   u.uSize.value.copy(f.size)
@@ -150,12 +144,3 @@ export function syncLineMaterial(m: THREE.ShaderMaterial, near: number, far: num
   // kept in screen values, see the fragment shader
   u.uColor.value.setStyle(l.color, THREE.LinearSRGBColorSpace)
 }
-
-/** Plain black that hides what is behind it, pushed back a little so its own lines stay clear. */
-export const blackFill = new THREE.MeshBasicMaterial({
-  color: 0x000000,
-  side: THREE.DoubleSide,
-  polygonOffset: true,
-  polygonOffsetFactor: 1,
-  polygonOffsetUnits: 1,
-})

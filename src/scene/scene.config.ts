@@ -1,33 +1,34 @@
 /**
  * Every visual constant lives here. The dev-only panel changes this object in
  * place and bumps `configMeta.version`; frame loops read from it directly.
- * Lengths are metres in the room and arbitrary units for the ship.
+ * Lengths are metres in the rooms and arbitrary units for the ship.
  */
 export type Vec3 = [number, number, number]
 
 export const config = {
   lines: {
-    // widths in CSS pixels at the near distance, from outer contours to rivets
-    section: 1.7, // where a wall or hull is cut through
-    contour: 1.15,
-    edge: 0.95,
-    detail: 0.75,
-    hair: 0.55,
-    // brightness of the same five classes
-    sectionTone: 1,
-    contourTone: 0.96,
-    edgeTone: 0.86,
-    detailTone: 0.64,
-    hairTone: 0.46,
-    silhouette: 1.4, // extra width where a surface turns away from the camera
-    farWidth: 0.55, // width at the far distance, relative to near
-    farTone: 0.2, // brightness at the far distance, relative to near
+    width: 0.8, // every line, near or far, in CSS pixels
+    // what tells lines apart is their brightness: outer contours first, joints last
+    sectionTone: 0.98,
+    contourTone: 0.94,
+    edgeTone: 0.74,
+    detailTone: 0.56,
+    hairTone: 0.32,
+    farTone: 0.3, // brightness at the far distance, relative to near
     color: '#f4f2ee',
+  },
+  /** the dark faces between the lines, as they appear on screen */
+  surface: {
+    shade: '#1e1512', // a face in no particular light
+    haze: '#28110b', // what far things sink into
+    light: '#f3dcc8',
+    sign: '#f0683a', // letters on a wall when I point at their room
+    grain: 0.16,
   },
   cosmos: {
     deep: '#100507', // nearly black, warm
     body: '#6b170f', // ember red, most of the colour
-    cool: '#2a1024', // a trace of dusk, so the reds have something to stand against
+    cool: '#2b0f1c', // a trace of dusk, so the reds have something to stand against
     accent: '#e56a26', // orange, only where it is brightest
     gain: 1,
     scale: 1.35,
@@ -70,29 +71,31 @@ export const config = {
     enginesAwake: 2.4,
     boost: 0.26, // extra line brightness when pointed at
   },
-  /** the room inside the ship */
+  /** the rooms inside the ship */
   deck: {
     lift: 0.035,
-    others: 0.5, // brightness of the parts I am not looking at
-    glass: 0.85,
-    glassAwake: 1.2,
-    ember: 0.7, // light strips
-    emberAwake: 1.15,
-    floor: 0.22, // cosmos on the floor in front of each part
-    floorAwake: 0.8,
+    others: 0.45, // brightness of the rooms I am not pointing at
+    glass: 0.82,
+    glassAwake: 1.25,
+    ember: 0.8, // light strips
+    emberAwake: 1.25,
+    cone: 0.34, // beams under lamps
+    glow: 0.1, // light on the floor in front of each doorway
+    glowAwake: 0.75,
     boost: 0.26,
     dim: 0.5, // pictures of characters I do not own
-    settle: 4, // how fast the light moves from one part to another
+    settle: 4, // how fast the light moves from one room to another
   },
   /**
    * Where the camera stands for each view: place, target, and the angle it sees from top to bottom.
-   * `aspect` is the shape the view is composed for; narrower windows see a wider angle.
+   * Home is measured in the lobby, the others from the doorway of their room. `aspect` is the shape
+   * the view is composed for; narrower windows see a wider angle.
    */
-  home: { x: 0.5, y: 3.0, z: 10.6, targetX: 0.1, targetY: 2.75, targetZ: -8, fov: 42, aspect: 1.9, near: 9, far: 30, drift: 0.55 },
-  upcoming: { x: -0.2, y: 2.3, z: 2.4, targetX: 2.7, targetY: 2.75, targetZ: -8, fov: 38, aspect: 1.7, near: 5, far: 19, drift: 0.3 },
-  news: { x: -2.4, y: 2.5, z: 0.6, targetX: -3.75, targetY: 2.15, targetZ: -8, fov: 36, aspect: 1.7, near: 4, far: 17, drift: 0.3 },
-  archive: { x: -4.4, y: 2.4, z: 1.6, targetX: -10.4, targetY: 1.9, targetZ: -3.9, fov: 36, aspect: 1.7, near: 3, far: 16, drift: 0.3 },
-  quarters: { x: 5.1, y: 2.4, z: 1.3, targetX: 10.7, targetY: 1.7, targetZ: -3.9, fov: 41, aspect: 1.7, near: 3, far: 16, drift: 0.3 },
+  home: { x: 0.9, y: 4.8, z: 17.2, targetX: -0.1, targetY: 3.95, targetZ: -10, fov: 40, aspect: 1.85, near: 16, far: 50, drift: 0.6 },
+  upcoming: { x: -2.2, y: 2.3, z: -0.4, targetX: 0.5, targetY: 3.0, targetZ: -9.6, fov: 36, aspect: 1.9, near: 7, far: 24, drift: 0.35 },
+  news: { x: -0.5, y: 1.8, z: -0.3, targetX: -0.5, targetY: 1.72, targetZ: -8, fov: 30, aspect: 2.1, near: 5, far: 14, drift: 0.3 },
+  archive: { x: -1.4, y: 2.0, z: -0.4, targetX: -1.4, targetY: 1.93, targetZ: -9, fov: 33, aspect: 2.1, near: 5, far: 15, drift: 0.3 },
+  quarters: { x: -0.2, y: 1.75, z: 0.3, targetX: -0.2, targetY: 1.72, targetZ: -5.6, fov: 34, aspect: 2.1, near: 4, far: 12, drift: 0.25 },
   jump: {
     charge: 0.4, // seconds
     leave: 0.62, // the ship shoots away, part of the run
@@ -110,7 +113,7 @@ export const config = {
     bend: 7,
   },
   motion: {
-    fly: 1.1, // seconds from one part of the room to another
+    fly: 1.35, // seconds from the lobby through a doorway
     driftX: 0.55, // camera movement with the mouse
     driftY: 0.28,
     damping: 2.6, // higher follows faster

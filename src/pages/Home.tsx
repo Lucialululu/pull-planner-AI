@@ -3,10 +3,9 @@ import { Link } from 'react-router'
 import { left, useNow } from '../news/time'
 import { names, phases } from '../news/upcoming'
 import { useRoster } from '../roster/store'
-import { tags } from '../scene/deck/Deck'
 import { port } from '../scene/ship/Ship'
 import { SPOTS } from '../state/spots'
-import { board, goOutside, useStage, wake } from '../state/stage'
+import { board, goOutside, useStage } from '../state/stage'
 import { Magnetic } from '../ui/Magnetic'
 
 /** Outside: the ship and one label, tied to its docking port by a thin line. */
@@ -46,28 +45,13 @@ function Outside({ shown }: { shown: boolean }) {
   )
 }
 
-/** The room fills the window; the name of each part stands in front of it. */
+/** The lobby fills the window; the names are on its walls. With the keyboard the same ways appear as links. */
 function Inside({ shown }: { shown: boolean }) {
   const { point } = useStage.getState()
-  const names = useRef<(HTMLAnchorElement | null)[]>([])
-  const hover = useStage((s) => s.hover)
-  const news = hover === 'official' || hover === 'leaks'
-  useEffect(() => {
-    tags.moved = () => tags.at.forEach(({ x, y, out }, i) => {
-      const el = names.current[i]
-      if (!el) return
-      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
-      el.dataset.out = String(out)
-    })
-    wake.invalidate()
-    return () => void (tags.moved = () => {})
-  }, [])
   return (
     <section className="layer inside" data-shown={shown} inert={!shown} aria-label="Inside the ship">
-      {SPOTS.map((s, i) => (
-        <Link key={s.id} ref={(el) => { names.current[i] = el }} to={s.path} className="tag" data-on={hover === s.id || (i === 1 && news)} onPointerEnter={() => point(s.id)} onPointerLeave={() => point(null)} onFocus={() => point(s.id)} onBlur={() => point(null)}>
-          <span>{s.name}</span>
-        </Link>
+      {SPOTS.map((s) => (
+        <Link key={s.id} to={s.path} className="way" onFocus={() => point(s.id)} onBlur={() => point(null)}>{s.name}</Link>
       ))}
       <button type="button" className="outside-view text-button" onClick={() => { window.scrollTo({ top: 0 }); goOutside() }}>Outside view</button>
     </section>
