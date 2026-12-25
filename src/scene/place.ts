@@ -1,5 +1,5 @@
 import type * as THREE from 'three'
-import type { PlaceName } from '../state/stage'
+import type { PlaceName, View } from '../state/stage'
 
 export type Frame = {
   time: number
@@ -13,8 +13,8 @@ export type Frame = {
   awake: number
   /** 0..1, lines drawing themselves in */
   reveal: number
-  /** where the camera stands along the rooms */
-  stop: number
+  /** what the camera looks at inside */
+  view: View
 }
 
 /** A place the camera can be. Each one sets up its own view and materials before it is drawn. */

@@ -2,11 +2,11 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { mouse, still } from '../state/input'
-import { fade, flight, insideReady, jump, useStage, view, wake, type PlaceName } from '../state/stage'
+import { heroEnd, NAV } from '../state/spots'
+import { fade, flight, insideReady, jump, useStage, wake, type PlaceName, type View } from '../state/stage'
 import { jumpHole, Tunnel } from './jump/Tunnel'
-import { PageSky } from './PageSky'
 import { places, type Frame } from './place'
-import { Inside } from './rooms/Inside'
+import { Deck } from './deck/Deck'
 import { config } from './scene.config'
 import { Ship } from './ship/Ship'
 
@@ -48,7 +48,7 @@ function makeMixer() {
 }
 
 /** Runs every frame: eases what follows the mouse, prepares the visible places and draws them. */
-function Director({ onSlow, homeNeeded }: { onSlow: () => void; homeNeeded: boolean }) {
+function Director({ onSlow }: { onSlow: () => void }) {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const invalidate = useThree((s) => s.invalidate)
@@ -57,7 +57,7 @@ function Director({ onSlow, homeNeeded }: { onSlow: () => void; homeNeeded: bool
     () => ({
       time: 0, mx: 0, my: 0, slow: 0,
       awake: 0,
-      reveal: { ship: 0, inside: 0, page: 1, tunnel: 1 } as Record<PlaceName, number>,
+      reveal: { ship: 0, inside: 0, tunnel: 1 } as Record<PlaceName, number>,
       size: new THREE.Vector2(),
     }),
     [],
@@ -75,7 +75,6 @@ function Director({ onSlow, homeNeeded }: { onSlow: () => void; homeNeeded: bool
   // compiled in the background, then each place is drawn once out of sight, so nothing has to stop for it later.
   const rehearsal = useRef<PlaceName[] | null>(null)
   useEffect(() => {
-    if (!homeNeeded) return
     let live = true
     const compile = (target: THREE.WebGLRenderTarget | null) => {
       gl.setRenderTarget(target)
@@ -89,7 +88,7 @@ function Director({ onSlow, homeNeeded }: { onSlow: () => void; homeNeeded: bool
       invalidate()
     })
     return () => { live = false }
-  }, [homeNeeded, gl, scene, mixer, invalidate])
+  }, [gl, scene, mixer, invalidate])
 
   // one last picture when the scene comes to rest
   const settled = useStage((s) => s.settled)
@@ -112,25 +111,24 @@ function Director({ onSlow, homeNeeded }: { onSlow: () => void; homeNeeded: bool
 
     const camera = state.camera as THREE.PerspectiveCamera
     gl.getDrawingBufferSize(now.size)
-    camera.aspect = now.size.x / now.size.y
-    const { place, hover } = useStage.getState()
+    const { place, hover, view } = useStage.getState()
     const wk = calm ? 1 : 1 - Math.exp(-config.motion.wake * dt)
 
     now.awake += ((place === 'ship' && hover === 'ship' ? 1 : 0) - now.awake) * wk
-    view.eased += (view.stop - view.eased) * (calm ? 1 : 1 - Math.exp(-config.inside.follow * dt))
-    if (Math.abs(view.stop - view.eased) < 0.0004) view.eased = view.stop
 
-    const draw = (name: PlaceName, target: THREE.WebGLRenderTarget | null, stop = view.eased) => {
+    const draw = (name: PlaceName, target: THREE.WebGLRenderTarget | null, seen: View = view) => {
       const p = places.get(name)
       if (!p) return
       now.reveal[name] = calm || jump.mode === 'arrive' ? 1 : Math.min(1, now.reveal[name] + dt / config.motion.drawIn)
       const frame: Frame = {
         time: now.time, dt, mx: now.mx, my: now.my, size: now.size, dpr: gl.getPixelRatio(),
         awake: now.awake,
-        stop,
+        view: seen,
         reveal: 1 - Math.pow(1 - now.reveal[name], 2),
       }
       camera.far = 90
+      camera.clearViewOffset()
+      camera.aspect = now.size.x / now.size.y
       p.prepare(camera, frame)
       camera.updateProjectionMatrix()
       for (const [n, q] of places) q.group.visible = n === name
@@ -141,7 +139,7 @@ function Director({ onSlow, homeNeeded }: { onSlow: () => void; homeNeeded: bool
     const fit = () => { for (const t of [mixer.a, mixer.b]) if (t.width !== now.size.x || t.height !== now.size.y) t.setSize(now.size.x, now.size.y) }
 
     // one place per frame, and never while something else moves; a jump that waits for the rooms lets it finish
-    if (rehearsal.current && !fade.from && !flight.t && (!jump.mode || jump.mode === 'tunnel')) {
+    if (rehearsal.current && !fade.from && flight.t === 1 && (!jump.mode || jump.mode === 'tunnel')) {
       const next = rehearsal.current.shift()
       if (next) {
         const before = now.reveal[next]
@@ -156,15 +154,15 @@ function Director({ onSlow, homeNeeded }: { onSlow: () => void; homeNeeded: bool
     }
 
     /** Draws two places and joins them: 0 mixes, 1 adds the second, 2 opens the second inside the first. */
-    const join = (how: 0 | 1 | 2, a: PlaceName, b: PlaceName, stopA?: number) => {
+    const join = (how: 0 | 1 | 2, a: PlaceName, b: PlaceName, viewA?: View) => {
       fit()
-      draw(a, mixer.a, stopA)
+      draw(a, mixer.a, viewA)
       draw(b, mixer.b)
       gl.setRenderTarget(null)
       const u = mixer.material.uniforms
       u.uJoin.value = how
       u.uT.value = fade.t
-      u.uAspect.value = camera.aspect
+      u.uAspect.value = now.size.x / now.size.y
       u.uHole.value = how === 2 ? jumpHole() : 1
       gl.render(mixer.scene, mixer.camera)
     }
@@ -172,7 +170,7 @@ function Director({ onSlow, homeNeeded }: { onSlow: () => void; homeNeeded: bool
     else if (jump.mode === 'leave') join(1, 'ship', 'tunnel')
     else if (jump.mode === 'tunnel') draw('tunnel', null)
     else if (jump.mode === 'arrive') join(2, 'tunnel', 'inside')
-    else if (fade.from) join(0, fade.from, place, fade.from === 'inside' && place === 'inside' ? fade.fromStop : undefined)
+    else if (fade.from) join(0, fade.from, place, fade.view)
     else draw(place, null)
   }, 1)
   return null
@@ -187,34 +185,39 @@ export default function Stage() {
     return () => still.removeEventListener('change', change)
   }, [])
   const limit = [2, 1.5, 1][step]
-  const place = useStage((s) => s.place)
-  const settled = useStage((s) => s.settled)
-  const homeNeeded = useStage((s) => s.homeNeeded)
   const pointed = useStage((s) => s.hover !== null && s.hover !== 'ship')
-  const resting = calm || (place === 'page' && settled)
+  const away = useStage((s) => s.away)
+  const resting = calm || away
   useEffect(() => {
-    // behind a page the sky scrolls away with the heading
-    const el = document.querySelector<HTMLElement>('.stage')
-    const follow = () => { if (el) el.style.transform = place === 'page' && window.scrollY ? `translateY(${-window.scrollY}px)` : '' }
+    // the picture scrolls away with the page; once it is gone there is nothing to draw
+    const follow = () => {
+      const gone = window.scrollY > heroEnd(useStage.getState().view.page, window.innerWidth, window.innerHeight) - NAV
+      if (gone !== useStage.getState().away) useStage.setState({ away: gone })
+    }
     follow()
     window.addEventListener('scroll', follow, { passive: true })
-    return () => window.removeEventListener('scroll', follow)
-  }, [place])
+    window.addEventListener('resize', follow)
+    return () => {
+      window.removeEventListener('scroll', follow)
+      window.removeEventListener('resize', follow)
+    }
+  }, [])
   return (
     <Canvas
       className="stage"
       data-cursor={pointed ? 'Enter' : undefined}
       flat
       dpr={Math.min(window.devicePixelRatio, limit)}
-      // on pages and with reduced motion nothing moves by itself, so nothing is drawn until something changes
+      // out of sight, and with reduced motion, nothing is drawn until something changes
       frameloop={resting ? 'demand' : 'always'}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       camera={{ near: 0.5, far: 80 }}
       onCreated={({ gl }) => gl.setClearColor('#000', 1)}
     >
-      <PageSky />
-      {homeNeeded && <><Ship /><Tunnel /><Inside /></>}
-      <Director homeNeeded={homeNeeded} onSlow={() => setStep((s) => Math.min(2, s + 1))} />
+      <Ship />
+      <Tunnel />
+      <Deck />
+      <Director onSlow={() => setStep((s) => Math.min(2, s + 1))} />
     </Canvas>
   )
 }

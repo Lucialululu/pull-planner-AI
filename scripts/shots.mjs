@@ -40,9 +40,8 @@ if (want('ship')) {
   await shot(p, 'ship-awake')
   await p.close()
 }
-const stops = ['overview', 'observatory', 'news', 'archive', 'quarters']
-for (const [i, name] of stops.entries()) if (want('rooms') || want(name)) {
-  const p = await open(`?stop=${i}`)
+for (const [name, path] of [['room', '?inside'], ['upcoming', 'upcoming'], ['news', 'news/official'], ['archive', 'characters'], ['quarters', 'mine']]) if (want('rooms') || want(name)) {
+  const p = await open(path)
   await shot(p, name)
   await p.close()
 }
@@ -57,7 +56,7 @@ if (want('jump')) {
   }
   await p.close()
 }
-if (want('small')) for (const [q, n] of [['', 'ship'], ['?stop=0', 'overview'], ['?stop=3', 'archive']]) {
+if (want('small')) for (const [q, n] of [['', 'ship'], ['?inside', 'room'], ['characters', 'archive']]) {
   const p = await open(q, { width: 430, height: 860 })
   await shot(p, `small-${n}`)
   await p.close()

@@ -1,16 +1,10 @@
 import * as THREE from 'three'
 import { Body } from '../lines/Body'
 import { Sketch } from '../lines/Sketch'
-import { shell } from './bay'
 
 const V = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z)
 
-/**
- * The observatory: a section of the hull whose outer wall is all glass. Two
- * things stand in it: the telescope in its rings and a chart of light. Each has
- * a pane of its own behind it, and nothing ends on or runs along another line.
- */
-export const PIVOT = V(1.75, 2.52, -0.35)
+const PIVOT = V(1.75, 2.52, -0.35)
 const AIM = V(-0.62, 0.34, -0.6).normalize()
 
 /** A flat hoop with slanted edges, around the y axis. */
@@ -76,29 +70,10 @@ function telescope(s: Sketch) {
   })
 }
 
-/** A chart of light: what is on its way, as bodies on thin orbits. */
-function chart(s: Sketch) {
-  s.at([-3.45, 0, -0.2], () => {
-    // the projector lies on the floor, like the stage of the telescope
-    s.lathe([[0, 0], [0.72, 0], [0.66, 0.1], [0, 0.1]], { weight: 'edge', sides: 64 })
-    s.pane('ember', new THREE.RingGeometry(0.4, 0.44, 64).rotateX(-Math.PI / 2).translate(0, 0.108, 0))
-    s.at([0, 2.35, 0], () => {
-      s.ball(0.1, { weight: 'edge' }, 24)
-      for (const [r, a, size, lit] of [[0.36, 2.2, 0.035, 0], [0.64, 0.5, 0.055, 1], [0.92, 3.9, 0.045, 0]] as const) {
-        s.ring(r, 0, lit ? 'edge' : 'hair', 0, Math.PI * 2, 96)
-        s.at([Math.sin(a) * r, 0, Math.cos(a) * r], () => {
-          if (lit) s.pane('ember', new THREE.SphereGeometry(size, 20, 12))
-          else s.ball(size, { weight: 'edge' }, 20)
-        })
-      }
-    }, [0.3, 0, -0.14])
-  })
-}
-
-export function buildObservatory() {
+/** The telescope at the window: what is on its way. */
+export const TELESCOPE: [number, number] = [3.15, -4.55]
+export function buildUpcoming() {
   const s = new Sketch()
-  shell(s, { half: 5.4, wall: 'glass', ribs: [-1.75] })
-  telescope(s)
-  chart(s)
+  s.at([TELESCOPE[0] - PIVOT.x, 0, TELESCOPE[1] - PIVOT.z], () => telescope(s))
   return s.build()
 }

@@ -6,7 +6,7 @@
   --faint: rgb(244 242 238 / 0.22);
   --ember: #f0683a;
   --side: clamp(24px, 4.5vw, 84px);
-  --nav: 68px;
+  --nav: 60px;
   font-family: 'Mona Sans Variable', system-ui, sans-serif;
   font-size: 17px;
   line-height: 1.45;
@@ -16,13 +16,14 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-/* home is one screen per stop; each stop holds the scroll until I move on */
-html:has(.home) { scrollbar-width: none; scroll-snap-type: y mandatory; overscroll-behavior: none; }
-html:has(.home[data-place='ship']), html:has(.home[data-jumping='true']) { overflow: hidden; }
-.stops > div { height: 100vh; scroll-snap-align: start; scroll-snap-stop: always; }
-html:has(.page) { scrollbar-color: #55525c #000; }
+/* outside the ship there is nothing to scroll to */
+html:has(.app[data-place='ship']), html:has(.app[data-jumping='true']) { overflow: hidden; }
+html { scrollbar-color: #55525c #000; scrollbar-gutter: stable; }
+/* the picture is part of the page: it scrolls away, and the text below covers the rest of it */
+.app { position: relative; display: flow-root; --hero: calc(var(--nav) + max(240px, min(52vh, 62vw))); --room: min(100vh - 76px, 115vw); }
+.app[data-flat='true'] { --hero: var(--nav); }
+.stage { position: absolute !important; inset: 0 0 auto; height: 100vh !important; }
 .app[data-pointing='true'] .stage { cursor: pointer; }
-.stage { position: fixed !important; inset: 0; height: 100vh !important; }
 .home { pointer-events: none; }
 a { color: inherit; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
 code { padding: 0.1em 0.4em; border: 1px solid var(--faint); font-size: 0.9em; }
@@ -40,17 +41,20 @@ code { padding: 0.1em 0.4em; border: 1px solid var(--faint); font-size: 0.9em; }
   display: flex;
   align-items: center;
   gap: clamp(18px, 2.4vw, 38px);
-  pointer-events: none;
-  transition: background-color 0.18s;
+  background: #000;
+  border-bottom: 1px solid var(--faint);
+  transition: background-color 0.3s, border-color 0.3s;
 }
-.app[data-scrolled='true'] .nav { background: #000; pointer-events: auto; }
+/* in space the ship has the whole window */
+.app[data-place='ship'] .nav, .app[data-jumping='true'] .nav { background: none; border-color: transparent; }
 .nav a { padding: 0.5rem 0; color: var(--quiet); text-decoration: none; white-space: nowrap; pointer-events: auto; background: linear-gradient(var(--ember), var(--ember)) 0 85% / 0 1px no-repeat; transition: color 0.18s, background-size 0.18s; }
 .nav a:hover { color: var(--ink); }
 .nav a[aria-current='page'], .nav a.active { color: var(--ink); background-size: 100% 1px; }
 
 .layer {
-  position: fixed;
-  inset: 0;
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100vh;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.25s ease;
@@ -64,8 +68,6 @@ code { padding: 0.1em 0.4em; border: 1px solid var(--faint); font-size: 0.9em; }
 .leader circle { fill: #000; stroke: var(--ink); stroke-width: 1.25; }
 .board { position: absolute; right: clamp(24px, 13vw, 240px); top: 43%; }
 
-.inside h1 { font-size: clamp(2.3rem, 3.6vw, 3.9rem); }
-.room-text { position: absolute; left: var(--side); top: calc(var(--nav) + 14px); }
 h1 {
   margin: 0 0 0.3em -0.04em;
   font-size: clamp(2.6rem, 4.8vw, 5.2rem);
@@ -74,32 +76,28 @@ h1 {
   letter-spacing: -0.035em;
   line-height: 0.98;
 }
-.room-text .live { margin-top: 0.25rem; color: var(--ink); }
-.room-actions { position: absolute; right: var(--side); top: calc(var(--nav) + 18px); display: flex; gap: 14px; }
-.room-actions .magnetic-face { padding: 0.6rem 1.3rem; font-size: 0.95rem; --cut: 11px; }
+/* names in front of the parts of the room */
+.inside { overflow: clip; }
+.tag[data-out='true'] { visibility: hidden; }
+.tag { position: absolute; left: 0; top: 0; text-decoration: none; white-space: nowrap; pointer-events: none; }
+.layer[data-shown='true'] .tag { pointer-events: auto; }
+.tag span { display: block; padding: 0.45rem 0.9rem; transform: translate(-50%, -50%); font-weight: 480; font-stretch: 112%; background: linear-gradient(var(--ember), var(--ember)) 50% 88% / 0 1px no-repeat; transition: background-size 0.18s; }
+.tag:hover span, .tag:focus-visible span, .tag[data-on='true'] span { background-size: calc(100% - 1.8rem) 1px; }
+.outside-view { position: absolute; right: var(--side); top: calc(var(--room) - 48px); }
 
-/* names under the rooms, on the view of the whole ship */
-.tag { position: absolute; left: 0; top: 0; padding: 0; border: 0; background: none; cursor: pointer; white-space: nowrap; color: var(--ink); }
-.tag span { display: block; padding: 0.5rem 0.9rem; transform: translate(-50%, 0.8rem); border-bottom: 1px solid transparent; transition: border-color 0.15s; }
-.tag:hover span, .tag:focus-visible span { border-color: var(--ember); }
-
-/* where I am along the ship */
-.rail { position: fixed; z-index: 4; left: var(--side); right: var(--side); bottom: 14px; display: flex; justify-content: center; gap: clamp(14px, 2.2vw, 34px); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
-.rail[data-shown='true'] { opacity: 1; }
-.rail[data-shown='true'] button { pointer-events: auto; }
-.rail button { padding: 0.5rem 0; border: 0; background: linear-gradient(var(--ember), var(--ember)) 0 85% / 0 1px no-repeat; color: var(--quiet); font-size: 0.92rem; white-space: nowrap; cursor: pointer; transition: color 0.18s, background-size 0.18s; }
-.rail button:hover { color: var(--ink); }
-.rail button[aria-current='true'] { color: var(--ink); background-size: 100% 1px; }
-
-.plain-home { padding: calc(var(--nav) + 40px) var(--side); }
-.plain-home li { list-style: none; border-top: 1px solid var(--faint); }
-.plain-home li a { display: grid; padding: 1.1rem 0; text-decoration: none; font-size: 1.5rem; }
-.plain-home ul { margin: 2rem 0 0; padding: 0; }
-.plain-home li span { font-size: 1rem; color: var(--quiet); }
+/* below the room: the same four ways, with what is new in each */
+.under { position: relative; pointer-events: auto; margin-top: var(--room); padding: 0 var(--side) 80px; background: #000; border-top: 1px solid var(--faint); transition: opacity 0.4s; }
+.app[data-flat='true'] .under { margin-top: var(--nav); padding-top: 3rem; }
+.home[data-inside='false'] .under { opacity: 0; }
+.ways { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 clamp(20px, 3vw, 48px); }
+.ways a { display: block; height: 100%; padding: 24px 0 28px; text-decoration: none; }
+.ways h2 { display: inline; background: linear-gradient(var(--ember), var(--ember)) 0 100% / 0 1px no-repeat; transition: background-size 0.18s; }
+.ways a:hover h2 { background-size: 100% 1px; }
+.ways p { margin: 1.5rem 0 0; }
+.ways p + p { margin-top: 0.3rem; }
 .tabs { display: flex; gap: 1.6rem; margin-bottom: 1.6rem; }
 .tabs a { padding: 0.4rem 0; color: var(--quiet); text-decoration: none; }
 .tabs a.active { color: var(--ink); border-bottom: 1px solid var(--ember); }
-.room-text p { margin: 0; color: var(--quiet); }
 
 /* the button is the clickable area and never moves; only its face does */
 .magnetic {
@@ -123,7 +121,7 @@ h1 {
 .magnetic:focus-visible .magnetic-face { outline: 2px solid var(--ink); outline-offset: 5px; }
 
 /* pages */
-.page { position: relative; min-height: 100vh; padding: calc(var(--nav) + clamp(28px, 7vh, 76px)) var(--side) 90px; }
+.page { position: relative; margin-top: var(--hero); min-height: calc(100vh - var(--nav)); padding: clamp(24px, 4.5vh, 48px) var(--side) 90px; background: #000; border-top: 1px solid var(--faint); }
 .page-head { margin-bottom: 1.5rem; }
 .page-head h1 { margin-bottom: 0.25em; animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .page-head p { margin: 0; }
@@ -166,7 +164,7 @@ input::placeholder { color: var(--quiet); opacity: 1; }
 .tools input:hover, .select-button:hover, .select-button[aria-expanded='true'], .count input:hover { border-color: var(--line); }
 
 .tools { position: sticky; z-index: 3; top: var(--nav); margin: 0 calc(var(--side) * -1) 1rem; padding: 10px var(--side); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.app[data-scrolled='true'] .tools { background: #000; }
+.tools { background: #000; }
 .tools input[type='search'] { flex: 1 1 13rem; min-width: 0; max-width: 24rem; appearance: none; }
 .tools > .box-button { margin-left: auto; min-width: 7.2rem; }
 
@@ -293,16 +291,19 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .cursor[data-open='true']::after { opacity: 1; transform: none; }
 
 @media (max-width: 900px) {
-  .nav, .rail { gap: 16px; font-size: 0.92rem; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
+  .nav { gap: 16px; font-size: 0.92rem; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
+  .ways { grid-template-columns: repeat(auto-fit, minmax(max(230px, 40%), 1fr)); }
   .tools { position: static; }
   .tools input[type='search'], .choice { flex: 1 1 100%; max-width: none; }
   .select { flex: 1 1 auto; }
   .tools > .box-button { margin: 0; flex: 1; }
   .pulls-form { grid-template-columns: 1fr; }
 }
+@media (max-width: 520px) {
+  .tag { display: none; }
+}
 @media (max-aspect-ratio: 1/1) {
   .board { top: auto; bottom: 7vh; right: 24px; }
-  .room-actions { top: auto; bottom: 74px; right: auto; left: var(--side); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

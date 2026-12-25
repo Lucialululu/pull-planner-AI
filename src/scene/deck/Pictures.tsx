@@ -6,7 +6,7 @@ import { artOf, byRelease, useRoster } from '../../roster/store'
 import { wake } from '../../state/stage'
 import { config } from '../scene.config'
 import { artShape, makeArtMaterial } from './artMaterial'
-import type { Slot } from './bay'
+import type { Slot } from './parts'
 
 /** Splash art in the frames of a room. Frames without a picture keep their drawn emblem. */
 export function Pictures({ slots, pick, level }: { slots: Slot[]; pick: 'newest' | 'mine'; level: { value: number } }) {
@@ -29,7 +29,7 @@ function Picture({ slot, character, level }: { slot: Slot; character: Character;
   const mesh = useRef<THREE.Mesh>(null!)
   useEffect(() => {
     material.uniforms.uOwned.value = owned ? 1 : 0
-    material.uniforms.uDim.value = config.inside.dim
+    material.uniforms.uDim.value = config.deck.dim
     wake.invalidate()
   }, [owned, material])
   useEffect(() => {

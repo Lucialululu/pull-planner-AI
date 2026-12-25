@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import { Sketch } from '../lines/Sketch'
-import { gate, letters, outline, outlineAt, panel, shell } from './bay'
+import { letters, outline, outlineAt, panel } from './parts'
 
-/** Where the two boards stand; also used for what the mouse can hit. */
-export const BOARDS = [{ x: -3.1, turn: 0.16 }, { x: 3.1, turn: -0.16 }] as const
-export const BOARD = { w: 2.7, h: 2.5, y: 1.5, z: -2.0 }
+/** Where the two boards stand, in front of the solid part of the back wall; also used for what the mouse can hit. */
+export const BOARDS = [{ x: -5.08, turn: 0.07 }, { x: -2.76, turn: -0.03 }] as const
+export const BOARD = { w: 2.7, h: 2.5, y: 1.62, z: -7.35, scale: 0.78 }
 
 const noise = (n: number) => { const v = Math.sin(n * 91.7) * 4375.5; return v - Math.floor(v) }
 
@@ -18,11 +18,9 @@ function notice(s: Sketch, x: number, y: number, w: number, h: number, seed: num
   if (lit) s.sheet((u, v) => new THREE.Vector3(x + u * 0.05, y + v * (h - 0.1), 0.022), 1, 4, 'ember')
 }
 
-/** The news room: a board for what is announced and a board for what is only said, with the gate between them. */
+/** A board for what is announced and a board for what is only said. */
 export function buildNews() {
   const s = new Sketch()
-  shell(s, { half: 5.4, wall: 'solid', strips: [[-5.1, -1.7], [1.7, 5.1]] })
-  gate(s, 0)
   BOARDS.forEach(({ x, turn }, side) => {
     s.at([x, 0, BOARD.z], () => {
       // two legs, each on a foot that reaches forward
@@ -53,7 +51,7 @@ export function buildNews() {
           }
         }
       })
-    }, [0, turn, 0])
+    }, [0, turn, 0], BOARD.scale)
   })
   return s.build()
 }

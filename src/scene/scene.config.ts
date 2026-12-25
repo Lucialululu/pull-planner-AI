@@ -70,34 +70,29 @@ export const config = {
     enginesAwake: 2.4,
     boost: 0.26, // extra line brightness when pointed at
   },
-  /** the rooms, seen one at a time; positions are relative to the middle of a room */
-  inside: {
-    near: 14,
-    far: 28,
+  /** the room inside the ship */
+  deck: {
     lift: 0.035,
-    fov: 34,
-    cameraX: -0.9,
-    cameraY: 2.9,
-    cameraZ: 18.1,
-    targetX: 0,
-    targetY: 3.25,
-    targetZ: -1,
-    others: 0.42, // brightness of the rooms beside the one I am in
+    others: 0.5, // brightness of the parts I am not looking at
     glass: 0.85,
     glassAwake: 1.2,
-    gate: 1.5, // the gates are smaller than the window, so they shine more
     ember: 0.7, // light strips
     emberAwake: 1.15,
-    floor: 0.3, // cosmos on the floor
+    floor: 0.22, // cosmos on the floor in front of each part
     floorAwake: 0.8,
     boost: 0.26,
     dim: 0.5, // pictures of characters I do not own
-    follow: 7, // how fast the camera follows the scrolling
+    settle: 4, // how fast the light moves from one part to another
   },
-  /** the first stop: all four rooms at once; positions along the ship */
-  overview: { fov: 42, x: 3, y: 7, z: 38.5, targetX: 14.1, targetY: 1.6, targetZ: -1, near: 30, far: 84, haze: 0.5, hazeSize: 0.62, hazeX: 0.25, hazeY: -0.3 },
-  /** the faint sky behind page headings */
-  page: { x: 0.62, y: 1.05, size: 0.56, gain: 0.7, haze: 0.6, turn: -0.5 },
+  /**
+   * Where the camera stands for each view: place, target, and the angle it sees from top to bottom.
+   * `aspect` is the shape the view is composed for; narrower windows see a wider angle.
+   */
+  home: { x: 0.5, y: 3.0, z: 10.6, targetX: 0.1, targetY: 2.75, targetZ: -8, fov: 42, aspect: 1.9, near: 9, far: 30, drift: 0.55 },
+  upcoming: { x: -0.2, y: 2.3, z: 2.4, targetX: 2.7, targetY: 2.75, targetZ: -8, fov: 38, aspect: 1.7, near: 5, far: 19, drift: 0.3 },
+  news: { x: -2.4, y: 2.5, z: 0.6, targetX: -3.75, targetY: 2.15, targetZ: -8, fov: 36, aspect: 1.7, near: 4, far: 17, drift: 0.3 },
+  archive: { x: -4.4, y: 2.4, z: 1.6, targetX: -10.4, targetY: 1.9, targetZ: -3.9, fov: 36, aspect: 1.7, near: 3, far: 16, drift: 0.3 },
+  quarters: { x: 5.1, y: 2.4, z: 1.3, targetX: 10.7, targetY: 1.7, targetZ: -3.9, fov: 41, aspect: 1.7, near: 3, far: 16, drift: 0.3 },
   jump: {
     charge: 0.4, // seconds
     leave: 0.62, // the ship shoots away, part of the run
@@ -115,8 +110,7 @@ export const config = {
     bend: 7,
   },
   motion: {
-    enter: 0.95, // seconds to fly from a room into its page
-    leave: 0.85, // and back
+    fly: 1.1, // seconds from one part of the room to another
     driftX: 0.55, // camera movement with the mouse
     driftY: 0.28,
     damping: 2.6, // higher follows faster

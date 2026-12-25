@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { outline, type Slot } from './bay'
+import { outline, type Slot } from './parts'
 
 /** Splash art inside a frame: its own colours when owned, grey and dim when not. Nothing else touches it. */
 export function makeArtMaterial(level: { value: number }) {
