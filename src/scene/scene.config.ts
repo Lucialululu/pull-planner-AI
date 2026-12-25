@@ -71,22 +71,26 @@ export const config = {
     boost: 0.26, // extra line brightness when pointed at
   },
   observatory: {
-    near: 9,
-    far: 19.5,
-    lift: 0.06,
-    fov: 38,
-    cameraX: 0.4,
-    cameraY: 2.35,
-    cameraZ: 12.4,
-    targetX: -0.62,
-    targetY: 2.6,
+    near: 13,
+    far: 27,
+    lift: 0.035,
+    fov: 34,
+    cameraX: -0.9,
+    cameraY: 2.9,
+    cameraZ: 16.2,
+    targetX: 0,
+    targetY: 3.25,
     targetZ: -1,
     glass: 0.85,
     glassAwake: 1.2,
+    ember: 0.7, // light strips
+    emberAwake: 1.15,
     floor: 0.3, // cosmos on the floor
-    floorAwake: 1.0,
-    boost: 0.35,
+    floorAwake: 0.8,
+    boost: 0.26,
   },
+  /** the faint sky behind page headings */
+  page: { x: 0.62, y: 1.05, size: 0.56, gain: 0.7, haze: 0.6, turn: -0.5 },
   motion: {
     driftX: 0.55, // camera movement with the mouse
     driftY: 0.28,

@@ -30,9 +30,10 @@ The reference is https://basement.studio: a 3D space where each area leads to a 
 
 - **Black rooms, white outlines.** Surfaces are plain black. Edges are thin white lines. No realistic materials, no lamps and shadows.
 - **Hidden lines stay hidden.** Black surfaces must cover the lines behind them, so rooms read as solid and not as tangled wireframes. Leave out edges between nearly flat faces.
-- **Lines have depth.** Near lines are brighter and slightly thicker, far lines fade out. Small objects use thinner lines than walls.
-- **Cosmos.** Soft, grainy gradients in deep violet, blue and a little warm rose. They appear only in chosen places: through windows and doorways, on the floor near a room you point at, and behind page headers. Most of the screen stays black.
+- **Lines have depth.** Near lines are brighter and slightly thicker, far lines fade out. Small objects use thinner lines than walls. All lines stay fine; none should look heavy.
+- **Cosmos.** Soft, grainy gradients, dark and warm: nearly black, deep ember red, orange only at the brightest spots, and a faint trace of dusky purple. They appear only in chosen places: through windows and doorways, on the floor near a room you point at, and behind page headers. Most of the screen stays black.
 - **Splash art is the only full-colour thing.** Nothing on top of it: no grain, tint or bloom.
+- **Rooms are simple and futuristic.** Every room is a section of the same ship: one shared shell with slanted corners, clean surfaces, thin ember light strips, and only a few sleek objects. No antique or cosy props.
 - Model the rooms in code from simple shapes. No Blender step.
 - Type: one openly licensed font family with character, self-hosted. Large headings, small quiet labels, readable body text.
 - Avoid neon glow, glassy cards, purple-gradient-on-everything and emoji.
@@ -48,7 +49,7 @@ The first thing I see is a spaceship hanging in black space, drawn in white outl
 3. **Jump**, about 1.4 s. Stars stretch into white lines, then bend into a tunnel of thin outline rings with the cosmos gradient flowing along its walls. The view widens as speed builds.
 4. **Arrive**, about 0.7 s. The tunnel opens, the lines slow down and settle into the outlines of the first room. This is one continuous move: no white flash and no cut.
 
-- The ship is an original design with a clear, memorable silhouette. It must not look like a ship or train from Star Wars, Honkai: Star Rail or any other known work.
+- The ship is a sleek, long-nosed craft: a forked prow, wings swept forward to two side engines, sickle-shaped fins, ember markings, and the glass observatory on its back. It is an original design with a clear, memorable silhouette. It must not look like a ship or train from Star Wars, Honkai: Star Rail or any other known work.
 - Build it in code from layered simple shapes with real detail: hull panels, windows, engines, antennas. Large shapes get stronger lines than small details. Show it to me alone, from three angles, before building the jump.
 - The tunnel is one shader on the inside of a tube plus instanced star lines, not thousands of separate objects. Load the first room during the jump, so arrival never stutters. If it is not ready, the tunnel runs a little longer.
 - Clicking, Enter or Escape skips the jump. It plays in full once per browser session. After that, going home lands directly inside, with a small **Outside view** button to see the ship and jump again.
@@ -58,16 +59,17 @@ The first thing I see is a spaceship hanging in black space, drawn in white outl
 
 ## Home: the rooms
 
-The inside of the ship, a travelling observation station, cut open so I can see in. Four rooms:
+The inside of the ship, cut open along its side so I can see in. Four rooms in a row along the hull, joined by doorways: Observatory (where I arrive), News room, Archive, My quarters.
+
 
 | Room | What is in it | Leads to |
 |---|---|---|
 | **News room** | A large notice board with two halves, Official and Leaks | `/news/official` and `/news/leaks` |
-| **Archive** | Tall shelves and a long wall of frames | `/characters` |
+| **Archive** | A long wall of upright display frames | `/characters` |
 | **My quarters** | A smaller, more personal room with my characters in the frames | `/mine` |
 | **Observatory** | A telescope at a big window, looking at what is coming | `/upcoming` |
 
-- After the jump, the camera settles on a view of the whole interior. Scrolling moves the camera down through it, one room at a time.
+- After the jump, the camera settles on a view of the whole interior. Scrolling moves the camera along the hull, one room at a time.
 - At each room, short text appears beside it: its name, one line about it, and something live. Examples: the next banner and its countdown, how many characters I own, the latest headline.
 - Pointing at a room brightens its outlines and lets the cosmos in. Clicking it, or its **Enter** button, flies the camera through the doorway, and the page forms on the other side.
 - Going back reverses the flight and returns me to the same scroll position.
