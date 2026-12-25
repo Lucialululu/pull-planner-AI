@@ -9,10 +9,12 @@ import { removeArt, saveArt } from './art.ts'
 import type { Config } from './config.ts'
 import type { Game } from './game.ts'
 import type { Roster } from './roster.ts'
+import type { Updater } from './updater.ts'
+import { FactType } from '../shared/facts.ts'
 
 const MB = 1024 * 1024
 
-export function createApp({ config, game, roster, serveApp }: { config: Config; game: Game; roster: Roster; serveApp: boolean }) {
+export function createApp({ config, game, roster, updater, serveApp }: { config: Config; game: Game; roster: Roster; updater: Updater; serveApp: boolean }) {
   const app = new Hono()
   app.use(secureHeaders({ referrerPolicy: 'no-referrer' }))
 
@@ -36,10 +38,16 @@ export function createApp({ config, game, roster, serveApp }: { config: Config; 
   })
   const limit = (mb: number) => bodyLimit({ maxSize: mb * MB, onError: (c) => c.json({ error: `That file is too large. The limit is ${mb} MB.` }, 413) })
   const known = (id: string) => Id.safeParse(id).success && game.has(id)
+  // someone who is only announced can already get a picture, but not be owned
+  const announced = (id: string) => Id.safeParse(id).success && id in roster.facts.all().character
+  const live = () => ({ facts: roster.facts.all(), updated: roster.facts.updated, job: updater.job, review: roster.facts.review })
+  // pictures of those who are only announced
+  const portraits = () => Object.fromEntries(Object.keys(roster.facts.all().character).map((id) => [id, game.art(id)]))
+  const picture = (id: string) => ({ character: game.characters().find((x) => x.id === id) ?? null, art: game.art(id) })
 
   app.get('/api/state', (c) => {
     c.header('Cache-Control', 'no-store')
-    const state: State = { characters: game.characters(), roster: roster.all(), pulls: roster.pulls, settings: roster.settings, data: game.data }
+    const state: State = { characters: game.characters(), roster: roster.all(), pulls: roster.pulls, settings: roster.settings, data: game.data, portraits: portraits(), ...live() }
     return c.json(state)
   })
 
@@ -50,6 +58,34 @@ export function createApp({ config, game, roster, serveApp }: { config: Config; 
   })
   app.put('/api/pulls', limit(1), async (c) => c.json((roster.pulls = Pulls.parse(await c.req.json()))))
   app.put('/api/settings', limit(1), async (c) => c.json((roster.settings = Settings.parse(await c.req.json()))))
+
+  // looking for news: one run at a time, and its results wait for my answer
+  app.get('/api/update', (c) => {
+    c.header('Cache-Control', 'no-store')
+    return c.json(live())
+  })
+  app.post('/api/update', (c) => {
+    if (roster.facts.review) return c.json({ error: 'There are still proposed changes to go through.' }, 409)
+    if (!updater.start()) return c.json({ error: 'An update is running already.' }, 409)
+    return c.json(live())
+  })
+  app.delete('/api/update', (c) => {
+    updater.cancel()
+    return c.json(live())
+  })
+  const Reply = z.strictObject({ accept: z.array(z.string()).max(500), reject: z.array(z.string()).max(500), done: z.boolean().default(false) })
+  app.post('/api/review', limit(1), async (c) => {
+    const { accept, reject, done } = Reply.parse(await c.req.json())
+    roster.facts.answer(accept, reject)
+    if (done) roster.facts.review = null
+    roster.move(game.replaced)
+    return c.json(live())
+  })
+  app.delete('/api/facts/:type/:id', (c) => {
+    const type = FactType.parse(c.req.param('type'))
+    if (!roster.facts.remove(type, c.req.param('id'))) return c.json({ error: 'It is already gone.' }, 404)
+    return c.json(live())
+  })
 
   app.get('/api/export', (c) => {
     const file = roster.export()
@@ -72,19 +108,19 @@ export function createApp({ config, game, roster, serveApp }: { config: Config; 
   })
   app.put('/api/art/:id', limit(40), async (c) => {
     const id = c.req.param('id')
-    if (!known(id)) return c.json({ error: 'There is no such character.' }, 404)
+    if (!known(id) && !announced(id)) return c.json({ error: 'There is no such character.' }, 404)
     try {
       await saveArt(Buffer.from(await c.req.arrayBuffer()), config.ownArt, id)
     } catch {
       return c.json({ error: 'That file could not be read as a picture.' }, 422)
     }
-    return c.json(game.characters().find((x) => x.id === id))
+    return c.json(picture(id))
   })
   app.delete('/api/art/:id', async (c) => {
     const id = c.req.param('id')
-    if (!known(id)) return c.json({ error: 'There is no such character.' }, 404)
+    if (!known(id) && !announced(id)) return c.json({ error: 'There is no such character.' }, 404)
     await removeArt(config.ownArt, id)
-    return c.json(game.characters().find((x) => x.id === id))
+    return c.json(picture(id))
   })
   app.all('/api/*', (c) => c.json({ error: 'Not found.' }, 404))
 

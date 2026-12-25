@@ -8,7 +8,7 @@ export const SPOTS = [
 export type SpotId = (typeof SPOTS)[number]['id']
 
 /** Where the camera stands: 0 sees the whole room, 1 to 4 one part of it. */
-export const spotOf = (pathname: string) => SPOTS.findIndex((s) => s.path.split('/')[1] === pathname.split('/')[1]) + 1
+export const spotOf = (pathname: string) => SPOTS.findIndex((s) => s.path.split('/')[1] === pathname.split('/')[1].replace('update', 'news')) + 1
 
 /** The part of the window that shows the room, in CSS pixels. The same numbers are in styles.css as --nav, --hero and --room. */
 export const NAV = 60

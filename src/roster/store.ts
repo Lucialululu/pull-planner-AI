@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { NO_ENTRY, NO_PULLS, NO_SETTINGS, type Character, type Entry, type EntryChange, type ExportFile, type Pulls, type Settings, type State } from '../../shared/schema.ts'
+import { changeKey, NO_FACTS, type Change, type FactType } from '../../shared/facts.ts'
+import { NO_ENTRY, NO_PULLS, NO_SETTINGS, type Art, type Character, type Entry, type EntryChange, type ExportFile, type Pulls, type Settings, type State } from '../../shared/schema.ts'
 
 type Store = State & {
   status: 'loading' | 'ready' | 'offline'
@@ -9,7 +10,12 @@ type Store = State & {
   load: () => Promise<void>
   change: (id: string, change: EntryChange) => Promise<void>
   setPulls: (p: Pulls) => void
-  setSettings: (s: Settings) => Promise<void>
+  setSettings: (s: Partial<Settings>) => Promise<void>
+  /** Looks for news on the web; `follow` keeps asking how far it is. */
+  startUpdate: () => Promise<void>
+  cancelUpdate: () => Promise<void>
+  answer: (accept: Change[], reject: Change[], done?: boolean) => Promise<void>
+  removeFact: (type: FactType, id: string) => Promise<void>
   addArt: (id: string, file: Blob) => Promise<void>
   removeArt: (id: string) => Promise<void>
   importFile: (file: ExportFile) => Promise<void>
@@ -39,6 +45,10 @@ function inLine<T>(key: string, work: () => Promise<T>): Promise<T> {
   return next
 }
 
+type Picture = { character: Character | null; art: Art | null }
+type Live = Pick<State, 'facts' | 'updated' | 'job' | 'review'>
+let following: ReturnType<typeof setTimeout> | undefined
+
 let pullsTimer: ReturnType<typeof setTimeout> | undefined
 let pullsWaiting: Pulls | null = null
 
@@ -55,14 +65,25 @@ export const useRoster = create<Store>((set, get) => {
     if (pullsWaiting) void fetch('/api/pulls', { method: 'PUT', body: JSON.stringify(pullsWaiting), keepalive: true })
     pullsWaiting = null
   })
-  const replace = (c: Character) => set((s) => ({ characters: s.characters.map((x) => (x.id === c.id ? c : x)) }))
+  const replace = (id: string) => ({ character: c, art }: Picture) =>
+    set((s) => ({ characters: c ? s.characters.map((x) => (x.id === c.id ? c : x)) : s.characters, portraits: id in s.portraits ? { ...s.portraits, [id]: art } : s.portraits }))
+  /** Takes over the news side of things and, while a run is going on, asks again every second. */
+  const follow = (live: Live) => {
+    clearTimeout(following)
+    set(live)
+    if (live.job.state !== 'running') return
+    following = setTimeout(() => void send<Live>('GET', '/api/update').then(follow, (e) => { set({ job: { state: 'failed', message: (e as Error).message } }) }), 1000)
+  }
 
   return {
     characters: [], roster: {}, pulls: NO_PULLS, settings: NO_SETTINGS, data: null,
+    facts: NO_FACTS, portraits: {}, updated: null, job: { state: 'idle' }, review: null,
     status: 'loading', problem: null, filters: NO_FILTERS,
     load: async () => {
       try {
-        set({ ...(await send<State>('GET', '/api/state')), status: 'ready' })
+        const state = await send<State>('GET', '/api/state')
+        set({ ...state, status: 'ready' })
+        follow(state)
       } catch (e) {
         set({ status: 'offline', problem: (e as Error).message })
       }
@@ -86,16 +107,31 @@ export const useRoster = create<Store>((set, get) => {
       clearTimeout(pullsTimer)
       pullsTimer = setTimeout(savePulls, 400)
     },
-    setSettings: async (settings) => {
+    setSettings: async (part) => {
       const before = get().settings
+      const settings = { ...before, ...part }
       set({ settings })
       await inLine('settings', () => send('PUT', '/api/settings', settings)).catch((e) => { set({ settings: before }); fail(e) })
     },
     addArt: async (id, file) => {
-      await send<Character>('PUT', `/api/art/${id}`, file).then(replace).catch(fail)
+      await send<Picture>('PUT', `/api/art/${id}`, file).then(replace(id)).catch(fail)
     },
     removeArt: async (id) => {
-      await send<Character>('DELETE', `/api/art/${id}`).then(replace).catch(fail)
+      await send<Picture>('DELETE', `/api/art/${id}`).then(replace(id)).catch(fail)
+    },
+    startUpdate: async () => {
+      await send<Live>('POST', '/api/update').then(follow).catch(fail)
+    },
+    cancelUpdate: async () => {
+      await send<Live>('DELETE', '/api/update').then(follow).catch(fail)
+    },
+    answer: async (accept, reject, done = false) => {
+      const answers = { accept: accept.map(changeKey), reject: reject.map(changeKey), done }
+      // accepted characters may be playable by now, so the whole state is fetched again
+      await inLine('review', () => send('POST', '/api/review', answers)).then(get().load).catch(fail)
+    },
+    removeFact: async (type, id) => {
+      await send<Live>('DELETE', `/api/facts/${type}/${id}`).then(get().load).catch(fail)
     },
     importFile: async (file) => {
       clearTimeout(pullsTimer)

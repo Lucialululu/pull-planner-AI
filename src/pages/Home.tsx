@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
+import { left, useNow } from '../news/time'
+import { names, phases } from '../news/upcoming'
 import { useRoster } from '../roster/store'
 import { tags } from '../scene/deck/Deck'
 import { port } from '../scene/ship/Ship'
@@ -76,11 +78,20 @@ const number = (n: number) => n.toLocaleString('en')
 
 /** One line per page that comes from my own data. */
 function Live({ spot }: { spot: number }) {
-  const { characters, roster, pulls, status } = useRoster()
+  const all = useRoster()
+  const { characters, roster, pulls, status, facts } = all
+  const now = useNow()
   if (status !== 'ready') return null
   const mine = characters.filter((c) => roster[c.id]?.owned)
-  if (spot === 0) return <>No upcoming banners added yet.</>
-  if (spot === 1) return <>No news yet.</>
+  if (spot === 0) {
+    const [first, ...more] = phases(all, now)
+    // what comes next matters more than what runs already, once its date is known
+    const p = more.find((x) => x.state === 'next') ?? first
+    if (!p) return <>No upcoming banners added yet.</>
+    const who = names(p.people.length ? p.people.map((x) => x.name) : p.lightCones)
+    return <>{who}{p.state === 'now' ? (p.end ? `, ${left(p.end, 'end', now)} left` : ', on now') : p.start ? `, in ${left(p.start, 'start', now)}` : ', no date yet'}.</>
+  }
+  if (spot === 1) return <>{Object.values(facts.news).filter((n) => n.kind === 'official').sort((a, b) => b.date.localeCompare(a.date))[0]?.title ?? 'No news yet'}.</>
   if (spot === 2) return characters.length ? <>You own {mine.length} of {characters.length}.</> : <>No characters yet.</>
   return <>{mine.length ? `${number(mine.length)} characters` : 'Nobody here yet'}, {number(pulls.jades)} jades and {number(pulls.passes)} passes.</>
 }

@@ -13,7 +13,7 @@ const Extra = z.object({ characters: z.array(z.object({ id: z.string(), name: z.
 
 const read = <T>(file: string, schema: z.ZodType<T>) => schema.parse(JSON.parse(readFileSync(file, 'utf8')))
 
-type Known = Omit<Character, 'art' | 'other' | 'ownArt'> & { twin?: string }
+export type Known = Omit<Character, 'art' | 'other' | 'ownArt'> & { twin?: string }
 
 /**
  * The characters, from the downloaded data and our notes. The data holds two
@@ -24,8 +24,9 @@ export class Game {
   private config: Config
   private known: Known[] = []
   data: State['data'] = null
-  /** note IDs that now have an official ID */
-  replaced: Record<string, string> = {}
+  private noted: Record<string, string> = {}
+  /** announced characters that are playable by now, but not in the data yet */
+  extra: () => Known[] = () => []
 
   constructor(config: Config) {
     this.config = config
@@ -35,7 +36,7 @@ export class Game {
   load() {
     const { game, notes } = this.config
     this.known = []
-    this.replaced = {}
+    this.noted = {}
     this.data = null
     if (!existsSync(join(game, 'info.json'))) return
     this.data = read(join(game, 'info.json'), Info)
@@ -56,16 +57,30 @@ export class Game {
       })
     }
     for (const c of read(join(notes, 'characters.json'), Extra).characters) {
-      const official = this.known.find((k) => k.name === c.name && k.path === c.path)
+      const official = this.same(c)
       if (official) {
-        this.replaced[c.id] = official.id
+        this.noted[c.id] = official.id
         official.release ??= c.release
       } else this.known.push(c)
     }
   }
 
+  private same(c: Known) {
+    return this.known.find((k) => k.name === c.name && k.path === c.path)
+  }
+
+  /** IDs from our notes and announcements that now have an official one */
+  get replaced(): Record<string, string> {
+    const extra = this.extra().flatMap((c) => { const k = this.same(c); return k && k.id !== c.id ? [[c.id, k.id]] : [] })
+    return { ...this.noted, ...Object.fromEntries(extra) }
+  }
+
+  private everyone(): Known[] {
+    return this.data ? [...this.known, ...this.extra().filter((c) => !this.same(c))] : []
+  }
+
   has(id: string) {
-    return this.known.some((c) => c.id === id)
+    return this.everyone().some((c) => c.id === id)
   }
 
   /** The file behind an art address; pictures added by hand win. */
@@ -77,7 +92,7 @@ export class Game {
     return null
   }
 
-  private art(id: string): Art | null {
+  art(id: string): Art | null {
     const at = (size: string) => {
       const file = this.artFile(id, size)
       // the time in the address lets browsers keep pictures until they change
@@ -89,7 +104,7 @@ export class Game {
   }
 
   characters(): Character[] {
-    return this.known.map(({ twin, ...c }) => ({
+    return this.everyone().map(({ twin, ...c }) => ({
       ...c,
       art: this.art(c.id),
       ownArt: existsSync(join(this.config.ownArt, `${c.id}-card.webp`)),

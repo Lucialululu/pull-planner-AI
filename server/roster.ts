@@ -1,6 +1,7 @@
 import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { Facts } from './facts.ts'
 import { Entry, ExportFile, NO_ENTRY, NO_PULLS, NO_SETTINGS, Pulls, Settings, type EntryChange } from '../shared/schema.ts'
 
 const KEEP_BACKUPS = 20
@@ -10,6 +11,7 @@ type Row = { id: string; owned: number; eidolon: number; signature: number; buil
 export class Roster {
   private db: DatabaseSync
   private backups: string
+  facts: Facts
 
   constructor(file: string, backups: string) {
     mkdirSync(dirname(file), { recursive: true })
@@ -27,7 +29,9 @@ export class Roster {
         added TEXT
       ) STRICT;
       CREATE TABLE IF NOT EXISTS kept (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+      CREATE TABLE IF NOT EXISTS facts (type TEXT NOT NULL, id TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (type, id)) STRICT;
     `)
+    this.facts = new Facts(this.db, this)
   }
 
   all(): Record<string, Entry> {
@@ -54,11 +58,11 @@ export class Roster {
       .run(id, Number(e.owned), e.eidolon, Number(e.signature), e.build, e.added)
   }
 
-  private kept<T>(key: string, schema: { parse: (v: unknown) => T }, empty: T): T {
+  kept<T>(key: string, schema: { parse: (v: unknown) => T }, empty: T): T {
     const row = this.db.prepare('SELECT value FROM kept WHERE key = ?').get(key) as { value: string } | undefined
     return row ? schema.parse(JSON.parse(row.value)) : empty
   }
-  private keep(key: string, value: unknown) {
+  keep(key: string, value: unknown) {
     this.db.prepare('INSERT OR REPLACE INTO kept (key, value) VALUES (?, ?)').run(key, JSON.stringify(value))
   }
 
@@ -76,17 +80,18 @@ export class Roster {
   }
 
   export(): ExportFile {
-    return { app: 'pull-planner', format: 1, exported: new Date().toISOString(), roster: this.all(), pulls: this.pulls, settings: this.settings }
+    return { app: 'pull-planner', format: 1, exported: new Date().toISOString(), roster: this.all(), pulls: this.pulls, settings: this.settings, facts: this.facts.all() }
   }
 
   /** Replaces everything with the contents of an export file, after a backup. All or nothing. */
   import(file: ExportFile) {
     this.backup()
     this.together(() => {
-      this.db.exec('DELETE FROM roster; DELETE FROM kept;')
+      this.db.exec('DELETE FROM roster')
       for (const [id, e] of Object.entries(file.roster)) this.write(id, e)
       this.pulls = file.pulls
       this.settings = file.settings
+      if (file.facts) this.facts.replace(file.facts)
     })
   }
 
@@ -104,7 +109,7 @@ export class Roster {
     })
   }
 
-  private together(work: () => void) {
+  together(work: () => void) {
     this.db.exec('BEGIN IMMEDIATE')
     try {
       work()

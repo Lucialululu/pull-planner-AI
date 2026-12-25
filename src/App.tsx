@@ -1,9 +1,12 @@
-import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router'
 import { Characters } from './pages/Characters'
 import { Home } from './pages/Home'
 import { Mine } from './pages/Mine'
-import { News, Upcoming } from './pages/Later'
+import { JobNote } from './news/UpdateBar'
+import { News } from './pages/News'
+import { Review } from './pages/Review'
+import { Coming, Upcoming } from './pages/Upcoming'
 import { useRoster } from './roster/store'
 import Stage from './scene/Stage'
 import { trackMouse } from './state/input'
@@ -14,6 +17,33 @@ const DevPanel = import.meta.env.DEV ? lazy(() => import('./scene/DevPanel')) : 
 
 /** Without WebGL everything still works, only the drawings are missing. */
 const canDraw = !!document.createElement('canvas').getContext('webgl2')
+
+/** A page starts at its top; going back or forward returns to where I was. The browser's own way fails when the pages differ in height. */
+const places = new Map<string, number>()
+function useScroll() {
+  const { pathname, key } = useLocation()
+  const how = useNavigationType()
+  const first = pathname.split('/')[1]
+  // the panel of a character and the two sides of the news stay where they are; an announced character is a page of its own
+  const page = first === 'upcoming' ? pathname : first
+  const latest = useRef('')
+  useLayoutEffect(() => {
+    const same = latest.current === page
+    if (how === 'POP') { if (latest.current) window.scrollTo(0, places.get(key) ?? 0) } else if (!same) window.scrollTo(0, 0)
+    latest.current = page
+    const keep = () => void places.set(key, window.scrollY)
+    keep()
+    window.addEventListener('scroll', keep, { passive: true })
+    return () => window.removeEventListener('scroll', keep)
+  }, [page, key, how])
+  useEffect(() => {
+    // reloading is still up to the browser
+    history.scrollRestoration = 'manual'
+    const leave = () => void (history.scrollRestoration = 'auto')
+    window.addEventListener('pagehide', leave)
+    return () => window.removeEventListener('pagehide', leave)
+  }, [])
+}
 
 function Missing() {
   return <main className="page"><div className="empty"><h1>There is no such page</h1><p><Link to="/">Go home</Link></p></div></main>
@@ -32,10 +62,7 @@ export function App() {
 
   // the camera follows the address
   useEffect(() => show(pathname), [pathname])
-  const page = `/${pathname.split('/')[1]}`
-  // a page starts at its top, except when going back
-  const how = useNavigationType()
-  useLayoutEffect(() => { if (how !== 'POP') window.scrollTo(0, 0) }, [page, how])
+  useScroll()
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const { jumping, settled } = useStage.getState()
@@ -58,12 +85,15 @@ export function App() {
             <NavLink to="/news">News</NavLink>
             <NavLink to="/characters">All characters</NavLink>
             <NavLink to="/mine">My characters</NavLink>
+            <JobNote />
           </nav>
           <Routes>
             <Route path="/" element={<Home drawn={canDraw} />} />
             <Route path="/characters/:id?" element={<Characters />} />
             <Route path="/mine/:id?" element={<Mine />} />
             <Route path="/upcoming" element={<Upcoming />} />
+            <Route path="/upcoming/:id" element={<Coming />} />
+            <Route path="/update" element={<Review />} />
             <Route path="/news" element={<Navigate to="/news/official" replace />} />
             <Route path="/news/official" element={<News kind="official" />} />
             <Route path="/news/leaks" element={<News kind="leaks" />} />

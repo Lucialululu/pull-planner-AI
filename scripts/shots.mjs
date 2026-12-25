@@ -62,7 +62,7 @@ if (want('small')) for (const [q, n] of [['', 'ship'], ['?inside', 'room'], ['ch
   await p.close()
 }
 for (const [name, path, viewport] of [
-  ['characters', 'characters'], ['panel', 'characters/1310'], ['mine', 'mine'],
+  ['characters', 'characters'], ['panel', 'characters/1310'], ['mine', 'mine'], ['banners', 'upcoming'], ['leaks', 'news/leaks'], ['review', 'update'],
   ['small-characters', 'characters', { width: 430, height: 860 }], ['small-mine', 'mine', { width: 430, height: 860 }],
 ]) if (want(name)) {
   const p = await open(path, viewport)

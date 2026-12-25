@@ -1,8 +1,10 @@
 import { z } from 'zod'
+import { Facts, Id, type Job, type Review } from './facts.ts'
+
+export { Id }
 
 /** What the server stores and the export file contains. Shared by server, page and tests. */
 
-export const Id = z.string().regex(/^[a-z0-9-]{1,40}$/)
 export const Build = z.enum(['not_built', 'usable', 'finished'])
 
 export const Entry = z.strictObject({
@@ -32,9 +34,15 @@ export const NO_PULLS: Pulls = {
   lightCone: { pity: 0, guaranteed: false },
 }
 
-/** Which of the two Trailblazers to show. */
-export const Settings = z.strictObject({ trailblazer: z.enum(['a', 'b']) })
-export const NO_SETTINGS: Settings = { trailblazer: 'a' }
+/** Names that Claude Code understands; each means the newest model of that family. */
+export const MODELS = ['haiku', 'sonnet', 'opus', 'fable'] as const
+export const Settings = z.strictObject({
+  /** which of the two Trailblazers to show */
+  trailblazer: z.enum(['a', 'b']),
+  /** the model that looks things up */
+  model: z.enum(MODELS).default('sonnet'),
+})
+export const NO_SETTINGS: Settings = { trailblazer: 'a', model: 'sonnet' }
 
 export const ExportFile = z.strictObject({
   app: z.literal('pull-planner'),
@@ -43,6 +51,8 @@ export const ExportFile = z.strictObject({
   roster: z.record(Id, Entry),
   pulls: Pulls,
   settings: Settings,
+  /** missing in files from before there was news; what I have then stays */
+  facts: Facts.optional(),
 })
 
 export type Build = z.infer<typeof Build>
@@ -76,4 +86,11 @@ export type State = {
   settings: Settings
   /** null until `npm run sync` has run */
   data: { version: string; synced: string } | null
+  facts: Facts
+  /** pictures I added for characters that are only announced */
+  portraits: Record<string, Art | null>
+  /** when Claude last looked for news */
+  updated: string | null
+  job: Job
+  review: Review | null
 }
