@@ -1,363 +1,354 @@
 import * as THREE from 'three'
-import { Sketch } from '../lines/Sketch'
+import { Sketch, type Solid, type Weight } from '../lines/Sketch'
 
 type P = [number, number, number]
 const V = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z)
-const rad = THREE.MathUtils.degToRad
+const range = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n)
+const lerp = THREE.MathUtils.lerp
 
 /**
- * The ship: a tall crescent keel holding a lantern of stacked decks, one deck
- * for each room. From the top: observatory dome, news, archive, quarters,
- * engines. About 11 units high, centred on the origin.
+ * The ship: a long hull with a forked prow, wings that sweep forward to two
+ * outrigger engines, fins cut like sickles, and the glass observatory on its
+ * back. The nose points along +z, up is +y. About 13 units long.
  */
 
-// the crescent runs from its upper tip, down the left side, to its lower tip
-const CX = 1.05
-const RX = 3.75
-const RY = 5.15
-const FROM = rad(52)
-const TO = rad(243)
-export const TOWER_X = 0.55
-
-function keelAt(t: number) {
-  const a = FROM + (TO - FROM) * t
-  const p = V(CX + RX * Math.cos(a), RY * Math.sin(a))
-  const out = V(Math.cos(a) / RX, Math.sin(a) / RY).normalize()
-  const body = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, t))), 0.85)
-  return { p, out, w: 0.035 + 0.62 * body, d: 0.04 + 0.4 * body }
+/** A faceted body: a closed ring of points at each station along z. */
+class Body {
+  private stations: { z: number; ring: THREE.Vector3[] }[]
+  constructor(stations: { z: number; ring: [number, number][] }[]) {
+    this.stations = stations.map(({ z, ring }) => ({ z, ring: ring.map(([x, y]) => V(x, y, z)) }))
+  }
+  get n() {
+    return this.stations[0].ring.length
+  }
+  /** A point on the skin: `u` counts corners around the ring, `out` lifts it off the surface. */
+  at(z: number, u: number, out = 0): THREE.Vector3 {
+    const s = this.stations
+    let i = 0
+    while (i < s.length - 2 && z < s[i + 1].z) i++
+    const t = THREE.MathUtils.clamp((z - s[i].z) / (s[i + 1].z - s[i].z), 0, 1)
+    const j = Math.floor(u)
+    const wrap = (k: number) => ((k % this.n) + this.n) % this.n
+    const corner = (k: number) => s[i].ring[wrap(k)].clone().lerp(s[i + 1].ring[wrap(k)], t)
+    const a = corner(j)
+    const b = corner(j + 1)
+    const p = a.clone().lerp(b, u - j)
+    if (out) {
+      const along = s[i + 1].ring[wrap(j)].clone().sub(s[i].ring[wrap(j)])
+      const n = b.sub(a).cross(along).normalize()
+      const c = corner(0).add(corner(this.n >> 1)).multiplyScalar(0.5)
+      if (n.dot(p.clone().sub(c)) < 0) n.negate()
+      p.addScaledVector(n, out)
+    }
+    return p
+  }
+  draw(s: Sketch, o: Solid) {
+    s.loft(this.stations.map((q) => q.ring), { crease: 9, ...o })
+  }
+  /** A line over the skin through [z, u] corners, following its bends. */
+  seam(s: Sketch, corners: [number, number][], weight: Weight = 'detail', closed = false, out = 0.006) {
+    const pts: THREE.Vector3[] = []
+    for (let i = 0; i < corners.length - (closed ? 0 : 1); i++) {
+      const [z0, u0] = corners[i]
+      const [z1, u1] = corners[(i + 1) % corners.length]
+      for (const t of range(0, 1, 10).slice(0, -1)) pts.push(this.at(lerp(z0, z1, t), lerp(u0, u1, t), out))
+    }
+    if (!closed) pts.push(this.at(...corners[corners.length - 1], out))
+    s.line(pts, weight, closed)
+  }
+  /** A raised plate lying on one facet. */
+  plate(s: Sketch, corners: [number, number][], lift = 0.035, weight: Weight = 'edge') {
+    s.loft([0, lift].map((l) => corners.map(([z, u]) => this.at(z, u, l))), { weight, crease: 20 })
+  }
+  /** A patch of the skin that shows the cosmos, with an outline. */
+  pane(s: Sketch, name: string, z0: number, z1: number, u0: number, u1: number, outline: Weight | null = 'detail', skew = 0) {
+    s.sheet((a, b) => this.at(lerp(z0, z1, a) + skew * b, lerp(u0, u1, b), 0.008), 6, 2, name)
+    if (outline) this.seam(s, [[z0, u0], [z1, u0], [z1 + skew, u1], [z0 + skew, u1]], outline, true, 0.012)
+  }
 }
 
-const PROFILE: [number, number][] = [
-  [1, 0.16], [0.5, 0.78], [-0.45, 1], [-0.95, 0.6], [-0.95, -0.6], [-0.45, -1], [0.5, -0.78], [1, -0.16],
+/** A flat part with bevelled edges, drawn from its outline in the xz plane. */
+function slab(s: Sketch, outline: [number, number][], thick: number, bevel: number, o: Solid = {}) {
+  const c = outline.reduce((a, [x, z]) => a.add(V(x, 0, z)), V(0, 0)).divideScalar(outline.length)
+  const loop = (y: number, inset: number) => outline.map(([x, z]) => {
+    const p = V(x, 0, z)
+    const d = c.clone().sub(p)
+    return p.addScaledVector(d.normalize(), inset).setY(y)
+  })
+  s.loft([loop(-thick / 2, bevel), loop(-thick * 0.12, 0), loop(thick * 0.12, 0), loop(thick / 2, bevel)], { weight: 'edge', crease: 12, ...o })
+}
+
+// ---------------------------------------------------------------- the hull
+
+const hullRing = (w: number, h: number, b: number, flat = 0.34): [number, number][] => {
+  const half: [number, number][] = [[w * flat, h], [w * 0.74, h * 0.6], [w, 0], [w * 0.7, -b * 0.72], [w * 0.3, -b]]
+  return [...half, ...half.map(([x, y]) => [-x, y] as [number, number]).reverse()]
+}
+const hull = new Body([
+  { z: 4.3, ring: hullRing(0.34, 0.15, 0.14, 0.4) },
+  { z: 3.1, ring: hullRing(0.45, 0.32, 0.24) },
+  { z: 1.9, ring: hullRing(0.6, 0.56, 0.34) },
+  { z: 0.5, ring: hullRing(0.86, 0.68, 0.44) },
+  { z: -1.6, ring: hullRing(1.02, 0.72, 0.5) },
+  { z: -3.3, ring: hullRing(0.9, 0.62, 0.44) },
+  { z: -4.4, ring: hullRing(0.66, 0.44, 0.32) },
+])
+/** The same place on the other side of the hull. */
+const other = (u: number) => 9 - u
+
+/** Where the leader line of the Board button arrives: a round hatch near the shoulder. */
+const DOOR: [number, number] = [2.42, 0.5]
+export const PORT = hull.at(...DOOR, 0.09)
+
+function fuselage(s: Sketch) {
+  hull.draw(s, { weight: 'contour' })
+  for (const m of [(u: number) => u, other]) {
+    // armour over the shoulders, with cut corners
+    hull.plate(s, [[1.75, m(0.12)], [1.55, m(0.9)], [0.72, m(0.9)], [0.62, m(0.12)]])
+    hull.plate(s, [[-1.75, m(0.1)], [-1.75, m(0.9)], [-2.7, m(0.9)], [-3.1, m(0.62)], [-3.1, m(0.1)]])
+    hull.plate(s, [[2.95, m(0.16)], [2.85, m(0.88)], [2.02, m(0.88)], [2.02, m(0.16)]], 0.025, 'detail')
+    // flank: panels, and rows of lit windows that give the ship its size
+    for (const z of [2.6, 1.9, 0.5, -0.55, -1.6, -2.5, -3.3]) hull.seam(s, [[z, m(1.02)], [z, m(1.98)]], 'hair')
+    hull.seam(s, [[4.1, m(1.5)], [2.2, m(1.62)], [-4.2, m(1.62)]], 'detail')
+    for (let i = 0; i < 24; i++) {
+      const z = 1.65 - i * 0.185
+      if (i % 8 !== 7) hull.pane(s, 'windows', z, z - 0.105, m(1.24), m(1.46), 'hair')
+    }
+    // ember markings
+    hull.pane(s, 'ember', -3.2, -4.2, m(0.14), m(0.86), 'detail')
+    hull.pane(s, 'ember', 1.98, 1.84, m(0.06), m(1.96), 'hair', 0)
+    // cooling slots near the tail
+    for (let i = 0; i < 7; i++) hull.seam(s, [[-2.0 - i * 0.12, m(0.3)], [-2.0 - i * 0.12, m(0.72)]], 'detail', false, 0.042)
+    // finer work: access panels, small thrusters, seams between plates
+    for (const [z0, z1, u0, u1] of [[-0.75, -1.2, 0.35, 0.8], [0.35, -0.1, 0.55, 0.9], [-2.75, -3.05, 1.1, 1.45], [3.0, 2.72, 1.12, 1.44], [2.2, 1.98, 1.1, 1.4], [3.95, 3.45, 0.3, 0.8]])
+      hull.seam(s, [[z0, m(u0)], [z1, m(u0)], [z1, m(u1)], [z0, m(u1)]], 'detail', true)
+    for (const [z, u] of [[3.3, 1.3], [-3.7, 1.35], [-3.95, 1.35]]) {
+      const q = hull.at(z, m(u))
+      const n = hull.at(z, m(u), 1).sub(q).normalize()
+      s.with(new THREE.Matrix4().compose(q, new THREE.Quaternion().setFromUnitVectors(V(0, 1), n), V(1, 1, 1)), () => { s.drum(0.06, 0.05, 0.04, { weight: 'detail', sides: 18 }); s.ring(0.028, 0.042, 'hair', 0, Math.PI * 2, 18) })
+    }
+    hull.seam(s, [[1.35, m(0.32)], [0.98, m(0.32)], [0.98, m(0.7)], [1.35, m(0.7)]], 'hair', true, 0.041)
+    for (let i = 0; i < 4; i++) hull.seam(s, [[0.9 - i * 0.05, m(0.3)], [0.9 - i * 0.05, m(0.72)]], 'hair', false, 0.041)
+    // belly panels
+    for (const z of [2.4, 0.9, -0.8, -2.4]) hull.seam(s, [[z, m(2.05)], [z, m(3.95)]], 'hair')
+  }
+  // collar where the prow splits
+  s.loft([[4.02, 1.06], [4.1, 1.16], [4.34, 1.16], [4.4, 1.04]].map(([z, k]) => range(0, 9, 9).map((u) => hull.at(Math.max(z, 4.3 - (4.3 - z)), u).multiply(V(k, k * 1.12, 0)).setZ(z))), { weight: 'edge', crease: 14 })
+  // seams across the back
+  for (const z of [3.1, 0.5, -1.62, -3.16]) hull.seam(s, [[z, -1], [z, 0]], 'detail')
+
+  // hatch where visitors come in
+  const up = hull.at(...DOOR, 1).sub(hull.at(...DOOR)).normalize()
+  s.with(new THREE.Matrix4().compose(hull.at(...DOOR, 0.02), new THREE.Quaternion().setFromUnitVectors(V(0, 1), up), V(1, 1, 1)), () => {
+    s.drum(0.115, 0.1, 0.05, { weight: 'edge', sides: 28 })
+    s.ring(0.065, 0.052, 'detail', 0, Math.PI * 2, 28)
+  })
+
+  // pilot house: faceted glass set into the nose
+  const glass = [
+    { z: 3.62, w: 0.06, y: 0.27 }, { z: 3.2, w: 0.17, y: 0.44 }, { z: 2.7, w: 0.2, y: 0.55 }, { z: 2.1, w: 0.13, y: 0.57 },
+  ]
+  const cabin = new Body(glass.map(({ z, w, y }) => ({ z, ring: [[w * 0.45, y], [w, y - 0.09], [w * 1.1, y - 0.3], [-w * 1.1, y - 0.3], [-w, y - 0.09], [-w * 0.45, y]] })))
+  cabin.draw(s, { weight: 'edge' })
+  for (const [z0, z1] of [[3.54, 3.24], [3.16, 2.74], [2.66, 2.3]]) for (const [a, b] of [[0.12, 0.9], [4.88, 4.1], [5.12, 5.88]]) cabin.pane(s, 'windows', z0, z1, a, b, 'hair')
+}
+
+/** The observatory: a long glass dome with ribs, sitting in a collar on the back. */
+function observatory(s: Sketch) {
+  s.at([0, 0.66, -0.55], () => {
+    const base = (k: number) => range(0, Math.PI * 2, 40).slice(0, -1).map((a) => [Math.sin(a) * 0.5 * k, Math.cos(a) * 0.98 * k] as const)
+    s.loft([[1.16, -0.05], [1.16, 0.05], [1.04, 0.1]].map(([k, y]) => base(k).map(([x, z]) => V(x, y, z))), { weight: 'edge', crease: 25 })
+    const shell = (a: number, e: number, k = 1) => V(Math.sin(a) * 0.49 * Math.cos(e) * k, 0.08 + 0.46 * Math.sin(e) * k, Math.cos(a) * 0.96 * Math.cos(e) * k)
+    s.sheet((u, v) => shell(u * Math.PI * 2, (v * Math.PI) / 2, 0.985), 40, 12, 'dome')
+    s.sheet((u, v) => shell(u * Math.PI * 2, (v * Math.PI) / 2, 0.97), 40, 12, { silent: true })
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2
+      s.loft(range(0, 1.4, 10).map((e) => [[-0.014, 0.98], [0.014, 0.98], [0.014, 1.04], [-0.014, 1.04]].map(([d, k]) => shell(a, e, k).add(V(Math.cos(a) * d, 0, -Math.sin(a) * d)))), { weight: 'detail', crease: 40 })
+    }
+    for (const e of [0.5, 0.95]) s.line(range(0, Math.PI * 2, 48).slice(0, -1).map((a) => shell(a, e, 1.01)), 'detail', true)
+    s.at([0, 0.53, 0], () => s.lathe([[0.1, -0.02], [0.12, 0.03], [0.05, 0.07], [0.012, 0.1], [0.01, 0.42], [0, 0.42]], { weight: 'edge', sides: 20 }))
+  })
+}
+
+/** Two long tines with a glowing gap between them. */
+function prow(s: Sketch) {
+  for (const side of [1, -1]) {
+    const ring = (x: number, w: number, h: number): [number, number][] => [[x + w * 0.5, h], [x + w, 0], [x + w * 0.4, -h * 0.9], [x - w * 0.55, -h * 0.8], [x - w * 0.6, h * 0.75]].map(([a, b]) => [a * side, b])
+    const tine = new Body([
+      { z: 8.0, ring: ring(0.07, 0.012, 0.012) },
+      { z: 6.6, ring: ring(0.1, 0.05, 0.05) },
+      { z: 5.2, ring: ring(0.145, 0.085, 0.085) },
+      { z: 4.0, ring: ring(0.19, 0.14, 0.15) },
+    ])
+    tine.draw(s, { weight: 'contour' })
+    for (const z of [4.7, 5.25, 5.9]) tine.seam(s, [[z, 0], [z, 1], [z, 2]], 'detail')
+    tine.seam(s, [[4.35, 0.5], [6.4, 0.5]], 'hair')
+    // cuffs that clasp the tines
+    for (const [z, k] of [[4.95, 0.115], [5.75, 0.085]]) s.at([0.128 * side, 0, z], () => s.box(k * 2, k * 2.1, 0.13, { weight: 'edge' }))
+  }
+  s.sheet((u, v) => V(lerp(-0.05, 0.05, u) * (1 - v * 0.6), 0.005, lerp(4.3, 7.2, v)), 1, 12, 'ember')
+}
+
+// ---------------------------------------------------------------- the wings
+
+const WING: [number, number][] = [[0.7, 0.7], [1.25, 0.25], [3.22, 1.35], [3.4, 1.1], [3.4, -0.75], [2.5, -1.2], [1.75, -2.5], [0.7, -3.2]]
+
+/** A curved blade: wide at the root, bent back to a point. Root along z, height along x. */
+function sickle(s: Sketch, height: number, root: number, sweep: number, o: Solid = {}, seams = true) {
+  const lead = (t: number) => [height * t, root / 2 - sweep * Math.pow(t, 1.9)] as [number, number]
+  const trail = (t: number) => [height * t, -root / 2 - (sweep - root) * Math.pow(t, 1.25) - root * 0.38 * Math.sin(Math.PI * t) * -1] as [number, number]
+  const n = 14
+  const section = (t: number) => {
+    const [x, a] = lead(t)
+    const [, b] = trail(t)
+    const d = 0.05 * (1 - t) + 0.006
+    return [V(x, 0, a), V(x, d, lerp(a, b, 0.35)), V(x, 0, b), V(x, -d, lerp(a, b, 0.35))]
+  }
+  s.loft(range(0, 0.995, n).map(section), { weight: 'contour', crease: 8, ...o })
+  if (!seams) return
+  for (const y of [1, -1]) {
+    const on = (t: number, k: number) => { const q = section(t); const m = q[y > 0 ? 1 : 3]; return k < 0.35 ? q[0].clone().lerp(m, k / 0.35) : m.clone().lerp(q[2], (k - 0.35) / 0.65) }
+    for (const t of [0.22, 0.45, 0.68]) s.line([on(t, 0.04), on(t, 0.35), on(t, 0.96)].map((p) => p.add(V(0, 0.004 * y))), 'hair')
+    s.line(range(0.05, 0.8, 10).map((t) => on(t, 0.72).add(V(0, 0.004 * y))), 'detail')
+    // ember band near the root
+    s.sheet((u, v) => on(lerp(0.27, 0.4, u), lerp(0.04, 0.68, v)).add(V(0, 0.006 * y)), 3, 6, 'ember')
+  }
+}
+
+function wing(s: Sketch) {
+  s.at([0, -0.02, 0], () => {
+    slab(s, WING, 0.26, 0.13, { weight: 'contour' })
+    const y = 0.134
+    const line = (pts: [number, number][], w: Weight, closed = false) => s.line(pts.map(([x, z]) => V(x, y, z)), w, closed)
+    // second layer of armour, stepped back from the edge
+    s.at([0, 0.16, 0], () => slab(s, [[1.05, -0.08], [1.3, -0.08], [2.62, 0.68], [2.8, 0.55], [2.8, -0.35], [2.2, -0.9], [1.55, -1.95], [1.05, -2.3]], 0.1, 0.05))
+    line([[3.0, 1.12], [3.0, -0.85]], 'detail')
+    line([[1.2, -2.6], [2.3, -1.1]], 'hair')
+    line([[1.35, 0.2], [2.95, 1.09]], 'hair')
+    for (let i = 0; i < 5; i++) line([[3.04, 0.7 - i * 0.28], [3.2, 0.7 - i * 0.28]], 'hair')
+    for (const [x, z] of [[1.6, -2.35], [1.95, -1.88], [2.3, -1.38]]) line([[x, z], [x - 0.22, z + 0.26]], 'detail')
+    const top = 0.216
+    const on = (pts: [number, number][], w: Weight, closed = false) => s.line(pts.map(([x, z]) => V(x, top, z)), w, closed)
+    on([[1.75, 0.1], [1.75, -1.45]], 'detail')
+    on([[2.25, 0.38], [2.25, -0.75]], 'hair')
+    on([[2.55, 0.52], [2.55, -0.52]], 'hair')
+    on([[1.3, -1.0], [1.66, -0.8], [1.66, -1.3], [1.3, -1.62]], 'detail', true)
+    on([[2.32, -0.1], [2.5, 0], [2.5, -0.4], [2.32, -0.58]], 'detail', true)
+    on([[1.12, -0.72], [2.74, 0.05]], 'hair')
+    on([[1.85, -0.22], [2.15, -0.08], [2.15, -0.5], [1.85, -0.64]], 'detail', true)
+    for (let i = 0; i < 6; i++) on([[1.86, -0.74 - i * 0.065], [2.12, -0.61 - i * 0.065]], 'hair')
+    // the stripe that runs out to the engine
+    s.sheet((u, v) => V(lerp(1.2, 2.7, u), top + 0.004, lerp(-0.4, 0.4, u) + v * 0.17), 8, 1, 'ember')
+    on([[1.2, -0.4], [2.7, 0.4], [2.7, 0.57], [1.2, -0.23]], 'detail', true)
+    // running lights along the front edge
+    for (let i = 0; i < 6; i++) s.at([1.55 + i * 0.25, 0.14, 0.31 + i * 0.139], () => s.pane('windows', new THREE.PlaneGeometry(0.13, 0.035).rotateX(-Math.PI / 2).rotateY(-0.51)))
+  })
+
+  // engine block at the root, breathing in through a slanted mouth
+  const block = new Body([
+    { z: 0.62, ring: [[1.32, 0.3], [1.4, 0.12], [0.8, 0.12], [0.72, 0.42]] },
+    { z: 0.1, ring: [[1.36, 0.5], [1.48, 0.12], [0.78, 0.12], [0.72, 0.6]] },
+    { z: -2.4, ring: [[1.2, 0.5], [1.34, 0.12], [0.7, 0.12], [0.7, 0.62]] },
+    { z: -3.5, ring: [[0.98, 0.34], [1.06, 0.1], [0.66, 0.1], [0.66, 0.42]] },
+  ])
+  block.draw(s, { weight: 'edge' })
+  for (const z of [-0.5, -1.3, -2.4]) block.seam(s, [[z, 3.05], [z, 3.95]], 'detail')
+  block.plate(s, [[-0.62, 3.15], [-0.62, 3.85], [-1.18, 3.85], [-1.18, 3.15]], 0.03, 'detail')
+  for (let i = 0; i < 6; i++) block.seam(s, [[-1.5 - i * 0.12, 3.2], [-1.5 - i * 0.12, 3.8]], 'hair')
+  s.line([V(0.79, 0.4, 0.635), V(0.86, 0.16, 0.635), V(1.33, 0.16, 0.635), V(1.27, 0.29, 0.635)], 'detail', true)
+  for (const t of [0.3, 0.6]) s.line([V(lerp(0.79, 1.27, t), lerp(0.4, 0.29, t), 0.636), V(lerp(0.86, 1.33, t), 0.16, 0.636)], 'hair')
+}
+
+export const NACELLE: P = [3.62, 0, -2.75]
+
+/** The outrigger engine at the wing tip. */
+function outrigger(s: Sketch) {
+  s.at([NACELLE[0], 0, 0], () => {
+    const ring = (w: number, h: number, y = 0): [number, number][] => [[w * 0.45, h + y], [w, h * 0.45 + y], [w, -h * 0.5 + y], [w * 0.5, -h + y], [-w * 0.5, -h + y], [-w, -h * 0.5 + y], [-w, h * 0.45 + y], [-w * 0.45, h + y]]
+    const body = new Body([
+      { z: 3.3, ring: ring(0.07, 0.07, -0.05) },
+      { z: 2.5, ring: ring(0.2, 0.22, -0.02) },
+      { z: 1.3, ring: ring(0.36, 0.38) },
+      { z: -0.9, ring: ring(0.44, 0.46) },
+      { z: -2.1, ring: ring(0.4, 0.42) },
+      { z: -2.75, ring: ring(0.3, 0.32) },
+    ])
+    body.draw(s, { weight: 'contour' })
+    for (const z of [2.5, 1.9, 1.3, 0.1, -0.9, -1.65]) body.seam(s, [[z, -1], [z, 0], [z, 1], [z, 2], [z, 3]], z === 1.3 || z === -0.9 ? 'detail' : 'hair')
+    for (const z of [1.9, 0.1]) body.seam(s, [[z, 4], [z, 7]], 'hair')
+    // armour on the top and shoulders
+    body.plate(s, [[1.15, 7.12], [1.15, 7.88], [0.25, 7.88], [0.25, 7.12]])
+    body.plate(s, [[-0.05, 7.12], [-0.05, 7.88], [-0.8, 7.88], [-0.8, 7.12]])
+    for (const [a, b] of [[0.12, 0.88], [6.88, 6.12]]) {
+      body.plate(s, [[1.15, a], [1.0, b], [-0.05, b], [-0.05, a]], 0.03, 'detail')
+      body.pane(s, 'ember', -1.0, -1.22, a - Math.sign(b - a) * 0.1, b, 'detail')
+      body.pane(s, 'ember', -1.32, -1.4, a - Math.sign(b - a) * 0.1, b, null)
+    }
+    body.pane(s, 'ember', -1.0, -1.22, 7, 8, 'detail')
+    body.pane(s, 'ember', -1.32, -1.4, 7, 8, null)
+    for (let i = 0; i < 6; i++) body.pane(s, 'windows', 1.0 - i * 0.16, 0.91 - i * 0.16, 1.3, 1.62, 'hair')
+    for (let i = 0; i < 5; i++) body.seam(s, [[-0.2 - i * 0.1, 7.3], [-0.2 - i * 0.1, 7.7]], 'hair', false, 0.042)
+    // ribbed casing ahead of the nozzle, and small lids
+    for (let i = 0; i < 7; i++) body.seam(s, [[-1.75 - i * 0.07, -1], [-1.75 - i * 0.07, 0], [-1.75 - i * 0.07, 1], [-1.75 - i * 0.07, 2]], 'hair')
+    for (const [a, b] of [[0.2, 0.8], [6.8, 6.2], [7.2, 7.8]]) { body.seam(s, [[1.8, a], [1.45, a], [1.45, b], [1.8, b]], 'detail', true); body.seam(s, [[-0.88, a], [-0.94, b]], 'hair') }
+    body.seam(s, [[2.4, 7.5], [1.95, 7.5]], 'hair')
+    // long sensor booms under the nose
+    for (const x of [-0.11, 0.11]) {
+      s.bar([x, -0.2, 1.6], [x, -0.12, 3.55], 0.028, { weight: 'detail', sides: 12 })
+      s.bar([x, -0.12, 3.3], [x, -0.112, 3.52], 0.045, { weight: 'detail', sides: 12 })
+    }
+    bell(s, [0, 0, -2.7], 0.31)
+    // sickle fins: a tall one leaning outwards, a small one below
+    s.at([0.3, 0.26, -0.9], () => sickle(s, 2.05, 1.75, 2.2), [0, 0, 0.62])
+    s.at([0.3, -0.28, -0.7], () => sickle(s, 0.95, 1.0, 1.15, { weight: 'edge' }, false), [0, 0, -0.6])
+  })
+}
+
+/** An engine nozzle that opens towards the tail. */
+function bell(s: Sketch, at: P, r: number) {
+  s.at(at, () => {
+    s.lathe([[r * 0.7, 0.12], [r * 0.82, 0], [r * 0.78, -0.12], [r, -0.5], [r * 0.93, -0.5], [r * 0.66, -0.1]], { weight: 'edge', open: true, sides: 36, crease: 24 })
+    s.ring(r * 0.9, -0.3, 'detail', 0, Math.PI * 2, 36)
+    s.around(14, () => s.line([[0, -0.13, r * 0.79], [0, -0.49, r * 1.003]], 'hair'))
+    s.pane('engines', new THREE.CircleGeometry(r * 0.8, 28).rotateX(Math.PI / 2).translate(0, -0.24, 0))
+  }, [Math.PI / 2, 0, 0])
+}
+
+function tail(s: Sketch) {
+  for (const x of [-1, 1]) bell(s, [0.34 * x, 0.04, -4.38], 0.3)
+  s.at([0, -0.02, -4.36], () => s.box(0.16, 0.4, 0.3, { weight: 'edge' }))
+  // spine: stepped blocks between the dome and the engines
+  s.at([0, 0.7, -2.0], () => {
+    slab(s, [[0.2, 0.42], [0.2, -1.15], [0.1, -1.7], [-0.1, -1.7], [-0.2, -1.15], [-0.2, 0.42]], 0.16, 0.05)
+    s.at([0, 0.1, -0.2], () => slab(s, [[0.11, 0.4], [0.11, -0.7], [0, -1.05], [-0.11, -0.7], [-0.11, 0.4]], 0.12, 0.04))
+    for (let i = 0; i < 6; i++) s.line([[-0.12, 0.083, -0.72 - i * 0.09], [0.12, 0.083, -0.72 - i * 0.09]], 'hair')
+  })
+  for (const [x, z, h] of [[0.24, -2.9, 0.6], [-0.2, -3.05, 0.42]]) s.line([[x, 0.6, z], [x, 0.6 + h, z - 0.12]], 'detail')
+}
+
+/** Engine positions and sizes, for the light they give off. */
+export const ENGINES: { at: P; size: number }[] = [
+  { at: [0.34, 0.04, -4.7], size: 1 },
+  { at: [-0.34, 0.04, -4.7], size: 1 },
+  { at: [NACELLE[0], 0, -3.05], size: 1.05 },
+  { at: [-NACELLE[0], 0, -3.05], size: 1.05 },
 ]
-function keelLoop(t: number, sw = 1, sd = 1, shift = 0) {
-  const { p, out, w, d } = keelAt(t)
-  return PROFILE.map(([r, z]) => p.clone().addScaledVector(out, r * w * sw + shift).setZ(z * d * sd))
-}
-/** Parameter on the crescent at a height, on its long left side. */
-const keelT = (y: number) => (Math.PI - Math.asin(y / RY) - FROM) / (TO - FROM)
-
-function range(a: number, b: number, n: number) {
-  return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n)
-}
-
-function keel(s: Sketch) {
-  s.loft(range(0, 1, 90).map((t) => keelLoop(t)), { weight: 'edge', crease: 20 })
-
-  // armour plates laid over the beam, with gaps between them
-  const plates: [number, number][] = [[0.075, 0.175], [0.19, 0.3], [0.315, 0.395], [0.41, 0.565], [0.58, 0.68], [0.695, 0.81], [0.825, 0.92]]
-  for (const [a, b] of plates) {
-    s.loft(range(a, b, 14).map((t) => keelLoop(t, 0.86, 1.13, 0.012)), { weight: 'edge', crease: 20 })
-    // seams and rivets on the flat sides of each plate
-    const n = Math.max(2, Math.round((b - a) * 44))
-    for (const side of [1, -1]) {
-      for (let i = 1; i < n; i++) {
-        const { p, out, w, d } = keelAt(a + ((b - a) * i) / n)
-        const z = d * 1.13 * side
-        const at = (r: number, k: number) => p.clone().addScaledVector(out, r * w * 0.86 + 0.012).setZ(z * k * 1.003)
-        s.line([at(-0.45, 1), at(0.5, 0.78)], i % 3 ? 'hair' : 'detail')
-      }
-      s.line(range(a, b, 14).map((t) => {
-        const { p, out, w, d } = keelAt(t)
-        return p.clone().addScaledVector(out, w * 0.02).setZ(d * 1.13 * side * 0.895 * 1.004)
-      }), 'hair')
-    }
-  }
-
-  // round hatches here and there
-  for (const side of [1, -1])
-    for (const t of [0.13, 0.245, 0.355, 0.63, 0.75, 0.87]) {
-      const { p, out, w, d } = keelAt(t)
-      const along = V(-out.y, out.x)
-      const circle = (r: number, lift: number) => range(0, Math.PI * 2, 28).slice(0, -1).map((a) => {
-        const k = Math.sin(a) * r // across the plate, which slopes slightly
-        return p.clone().addScaledVector(along, Math.cos(a) * r * w * 1.7).addScaledVector(out, k * w * 1.7).setZ(side * d * 1.13 * (0.895 - k * 0.42) + side * lift)
-      })
-      // a raised lid, so the seams stop at its edge
-      s.loft([circle(0.17, 0), circle(0.165, 0.05)], { weight: 'edge', crease: 50 })
-      s.line(circle(0.11, 0.052), 'detail', true)
-    }
-
-  // a row of small lit windows along the thick part
-  for (const side of [1, -1])
-    for (let i = 0; i < 15; i++) {
-      const t = 0.425 + i * 0.0092
-      const { p, out, w, d } = keelAt(t)
-      const next = keelAt(t + 0.0052)
-      const z = (k: number, dd: number) => dd * 1.13 * side * k * 1.012
-      const quad = [
-        p.clone().addScaledVector(out, -0.3 * w).setZ(z(0.964, d)),
-        p.clone().addScaledVector(out, -0.08 * w).setZ(z(0.913, d)),
-        next.p.clone().addScaledVector(next.out, -0.08 * next.w).setZ(z(0.913, next.d)),
-        next.p.clone().addScaledVector(next.out, -0.3 * next.w).setZ(z(0.964, next.d)),
-      ]
-      quadPane(s, quad)
-      s.line(quad, 'detail', true)
-    }
-
-  // spine rail and stand-offs on the outer edge
-  const rail = range(0.2, 0.86, 60).map((t) => {
-    const { p, out, w } = keelAt(t)
-    return p.clone().addScaledVector(out, w + 0.13)
-  })
-  s.line(rail, 'edge')
-  for (let i = 0; i <= 60; i += 4) {
-    const { p, out, w } = keelAt(0.2 + (0.66 * i) / 60)
-    s.line([p.clone().addScaledVector(out, w), rail[i]], 'detail')
-  }
-
-  // tips: masts with rings and small lamps
-  for (const [t, size] of [[0, 1.3], [1, 0.5]] as const) {
-    const { p } = keelAt(t)
-    const q = keelAt(t ? 0.99 : 0.01).p
-    const dir = p.clone().sub(q).normalize()
-    const e = p.clone().addScaledVector(dir, size)
-    s.bar(p.toArray() as P, e.toArray() as P, 0.018, { weight: 'edge' })
-    for (const k of [0.25, 0.42, 0.56]) {
-      const m = p.clone().addScaledVector(dir, size * k)
-      s.with(new THREE.Matrix4().compose(m, new THREE.Quaternion().setFromUnitVectors(V(0, 1), dir), V(1, 1, 1)), () => s.drum(0.09 - k * 0.07, 0.09 - k * 0.07, 0.03, { sides: 16, weight: 'detail' }))
-    }
-    s.at(e.toArray() as P, () => s.ball(0.045, { weight: 'edge' }, 14))
-  }
-}
-
-function quadPane(s: Sketch, q: THREE.Vector3[], name = 'windows') {
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap((i) => q[i].toArray()), 3))
-  s.pane(name, g)
-}
-
-/** A curved window on a drum, with its frame. */
-function drumWindow(s: Sketch, r: number, y0: number, y1: number, a0: number, a1: number, frame: 'edge' | 'detail' = 'detail') {
-  const n = Math.max(1, Math.round((a1 - a0) / 0.11))
-  const at = (a: number, y: number, k = 1) => V(Math.sin(a) * r * k, y, Math.cos(a) * r * k)
-  s.sheet((u, v) => at(a0 + (a1 - a0) * u, y0 + (y1 - y0) * v, 1.004), n, 1, 'windows')
-  const arc = range(a0, a1, n)
-  s.line([...arc.map((a) => at(a, y0, 1.006)), ...arc.reverse().map((a) => at(a, y1, 1.006))], frame, true)
-}
-
-function tower(s: Sketch) {
-  // --- observatory: a glass dome in a collar, telescope slit open to the sky
-  s.at([0, 2.0, 0], () => {
-    s.lathe([[1.28, 0], [1.44, 0.07], [1.44, 0.21], [1.3, 0.28], [1.3, 0.4], [1.2, 0.46]], { weight: 'edge', crease: 20 })
-    s.around(28, () => s.line([[0, 0.075, 1.445], [0, 0.205, 1.445]], 'hair'))
-    const R = 1.16
-    const H = 1.3
-    const dome = (e: number, k = 1): [number, number] => [R * k * Math.cos(e), 0.46 + H * k * Math.sin(e)]
-    const g = new THREE.LatheGeometry(range(0, 1.36, 14).map((e) => new THREE.Vector2(...dome(e, 0.985))), 48)
-    s.pane('windows', g)
-    s.lathe([[R * 0.98, 0.4], ...range(0, 1.36, 14).map((e) => dome(e, 0.975))], { silent: true })
-    s.around(12, () => {
-      const loops = range(0, 1.36, 14).map((e) => {
-        const [r0, y0] = dome(e, 0.98)
-        const [r1, y1] = dome(e, 1.035)
-        const t = 0.028
-        return [V(-t, y0, r0), V(t, y0, r0), V(t, y1, r1), V(-t, y1, r1)]
-      })
-      s.loft(loops, { weight: 'edge', crease: 35 })
-    })
-    for (const e of [0.42, 0.86]) s.ring(dome(e, 1.0)[0], dome(e, 1.0)[1], 'detail')
-    s.at([0, 0.46 + H * Math.sin(1.36), 0], () => {
-      s.lathe([[0.26, -0.02], [0.3, 0.04], [0.3, 0.12], [0.18, 0.18], [0.12, 0.34], [0.05, 0.4], [0.03, 0.92], [0, 0.94]], { weight: 'edge', sides: 28 })
-      s.ring(0.17, 0.66, 'detail', 0, Math.PI * 2, 28)
-      s.ring(0.12, 0.82, 'detail', 0, Math.PI * 2, 28)
-      s.around(3, () => s.line([[0, 0.66, 0.17], [0, 0.4, 0.05]], 'hair'))
-    })
-  })
-
-  // the telescope, looking out through the dome
-  s.at([0.3, 2.95, 0.3], () => {
-    s.lathe([[0, 0], [0.15, 0], [0.15, 1.12], [0.19, 1.16], [0.19, 1.62], [0.165, 1.62], [0.14, 1.2]], { weight: 'contour', open: true, sides: 32, crease: 25 })
-    s.at([0, 0.42, 0], () => s.lathe([[0.3, 0], [0.3, 0.1], [0.22, 0.2], [0.15, 0.2]], { weight: 'edge', sides: 32, crease: 25, open: true }))
-    for (const y of [0.86, 0.93, 1.3]) s.ring(y > 1.2 ? 0.193 : 0.153, y, 'detail', 0, Math.PI * 2, 32)
-  }, [0.62, 0.35, -0.72])
-
-  // --- news deck: the wide one
-  s.at([0, 0.92, 0], () => {
-    s.lathe([[0, 0], [1.36, 0], [1.72, 0.14], [1.98, 0.3], [2.04, 0.4], [2.04, 0.76], [1.96, 0.86], [1.66, 1.0], [1.38, 1.08], [0, 1.08]], { weight: 'contour', crease: 14, sides: 72 })
-    s.around(24, (i) => i % 6 !== 5 && drumWindow(s, 2.04, 0.46, 0.7, -0.105, 0.105))
-    s.around(24, () => s.line([[0, 0.15, 1.725], [0, 0.3, 1.985]], 'hair'))
-    s.around(12, () => {
-      s.line([[0, 0.865, 1.955], [0, 1.0, 1.665]], 'detail')
-      // brackets carrying the overhang
-      s.loft([-0.035, 0.035].map((x) => [V(x, 0.3, 1.99), V(x, 0.12, 1.7), V(x, -0.02, 1.36), V(x, -0.34, 1.3), V(x, -0.2, 1.5), V(x, 0.14, 1.93)]), { weight: 'edge' })
-    }, 0.13)
-    // skylights and vents on the roof
-    s.around(6, (i) => s.at([0, 0.98, 1.6], () => i % 2 ? s.box(0.34, 0.16, 0.22, { weight: 'edge' }) : s.drum(0.14, 0.1, 0.17, { sides: 20, weight: 'edge' })), 0.5)
-    // railing on the roof edge
-    s.ring(1.86, 1.05, 'detail')
-    s.ring(1.86, 0.98, 'hair')
-    s.around(36, () => s.line([[0, 0.9, 1.86], [0, 1.05, 1.86]], 'hair'))
-    // docking port facing forward
-    s.at([1.96, 0.56, 0], () => {
-      s.drum(0.3, 0.3, 0.22, { sides: 8, weight: 'edge' })
-      s.at([0, 0.22, 0], () => { s.drum(0.22, 0.2, 0.1, { sides: 28, weight: 'edge' }); s.ring(0.13, 0.102, 'detail', 0, Math.PI * 2, 28) })
-    }, [0, 0, -Math.PI / 2])
-  }, [0, 0, 0], [0.88, 1, 0.88])
-
-  // --- archive: tall and narrow, set back towards the keel
-  s.at([-0.16, -1.42, 0], () => {
-    s.lathe([[0, 0], [1.1, 0], [1.26, 0.1], [1.26, 0.24], [1.14, 0.32], [1.14, 1.98], [1.24, 2.06], [1.24, 2.2], [1.12, 2.34], [0, 2.34]], { weight: 'contour', crease: 20 })
-    s.around(20, (i) => {
-      s.line([[0, 0.34, 1.142], [0, 1.96, 1.142]], 'detail')
-      s.at([0, 0, 0], () => {
-        if (i % 5 !== 4) {
-          drumWindow(s, 1.14, 0.52, 1.06, -0.075, 0.075)
-          drumWindow(s, 1.14, 1.2, 1.76, -0.075, 0.075)
-        } else for (let k = 0; k < 9; k++) s.line([[-0.09, 0.56 + k * 0.14, 1.142], [0.09, 0.56 + k * 0.14, 1.142]], 'detail')
-      }, [0, Math.PI / 20, 0])
-      s.line([[0, 0.1, 1.262], [0, 0.24, 1.262]], 'hair')
-    })
-    s.ring(1.143, 1.13, 'detail')
-    // buttresses, and a stair winding up between the collars
-    s.around(5, () => s.loft([-0.045, 0.045].map((x) => [V(x, 0.24, 1.12), V(x, 0.24, 1.4), V(x, 0.42, 1.36), V(x, 1.86, 1.24), V(x, 2.06, 1.34), V(x, 2.06, 1.12)]), { weight: 'edge' }), 0.157 + (Math.PI * 2 * 4) / 20)
-    const step = (i: number, r: number, lift = 0): P => { const a = 0.9 + i * 0.075; return [Math.sin(a) * r, 0.34 + (i / 70) * 1.66 + lift, Math.cos(a) * r] }
-    for (let i = 0; i < 70; i++) s.line([step(i, 1.15), step(i, 1.36)], 'detail')
-    s.line(range(0, 70, 70).map((i) => step(i, 1.36)), 'edge')
-    s.line(range(0, 70, 70).map((i) => step(i, 1.36, 0.13)), 'detail')
-    for (let i = 0; i <= 70; i += 5) s.line([step(i, 1.36), step(i, 1.36, 0.13)], 'hair')
-    // equipment boxes and pipes climbing the outside
-    for (const [a, y, h] of [[0.62, 0.4, 0.62], [2.4, 0.9, 0.8], [3.9, 0.45, 0.5]] as const)
-      s.at([0, 0, 0], () => {
-        s.at([0, y + h / 2, 1.24], () => {
-          s.box(0.36, h, 0.24, { weight: 'edge' })
-          s.at([0, 0.02, 0.125], () => { s.box(0.24, h * 0.62, 0.03, { weight: 'detail' }); for (let k = -2; k <= 2; k++) s.line([[-0.09, k * h * 0.1, 0.018], [0.09, k * h * 0.1, 0.018]], 'hair') })
-        })
-        for (const dx of [-0.1, 0, 0.1]) s.bar([dx, y + h, 1.21], [dx, 2.06, 1.21], 0.018, { weight: 'detail', sides: 8 })
-      }, [0, a, 0])
-  }, [0, 0, 0], [0.84, 1, 0.84])
-
-  // --- my quarters: small, a little forward, round windows and a balcony
-  s.at([0.22, -2.52, 0], () => {
-    s.lathe([[0, 0], [0.7, 0], [0.98, 0.16], [1.06, 0.3], [1.06, 0.86], [0.98, 0.98], [0.8, 1.06], [0, 1.06]], { weight: 'contour', crease: 18 })
-    s.around(12, () => {
-      s.at([0, 0.58, 1.062], () => {
-        const c = range(0, Math.PI * 2, 24).slice(0, -1)
-        s.pane('windows', new THREE.CircleGeometry(0.135, 24).translate(0, 0, 0.012))
-        s.line(c.map((a) => [Math.cos(a) * 0.135, Math.sin(a) * 0.135, 0.016] as P), 'edge', true)
-        s.line(c.map((a) => [Math.cos(a) * 0.185, Math.sin(a) * 0.185, 0.002] as P), 'hair', true)
-      })
-    })
-    s.around(12, () => s.line([[0, 0.31, 1.063], [0, 0.85, 1.063]], 'hair'), Math.PI / 12)
-    s.around(12, () => s.loft([-0.025, 0.025].map((x) => [V(x, 0.26, 1.3), V(x, 0.26, 1.0), V(x, 0.02, 0.74), V(x, 0.02, 0.8)]), { weight: 'detail' }), 0.26)
-    s.at([0, 0.26, 0], () => {
-      s.drum(1.34, 1.34, 0.05, { weight: 'edge', sides: 48 })
-      s.ring(1.32, 0.26, 'detail')
-      s.ring(1.32, 0.16, 'hair')
-      s.around(30, () => s.line([[0, 0.05, 1.32], [0, 0.26, 1.32]], 'hair'))
-    })
-  })
-
-  // --- engines
-  s.at([0.1, -3.42, 0], () => {
-    s.lathe([[0, 0], [0.62, 0], [0.86, 0.14], [0.86, 0.5], [0.72, 0.62], [0.72, 0.8], [0.84, 0.88], [0, 0.88]], { weight: 'contour', crease: 20, sides: 48 })
-    s.around(16, () => { s.line([[0, 0.15, 0.863], [0, 0.5, 0.863]], 'hair'); s.at([0, 0.7, 0.75], () => s.box(0.08, 0.12, 0.1, { weight: 'detail' })) })
-    // main bell, open below
-    const bell: [number, number][] = [[0.2, 0.05], [0.26, -0.1], [0.4, -0.3], [0.54, -0.55], [0.62, -0.82], [0.66, -0.98], [0.62, -0.98], [0.5, -0.56], [0.36, -0.3], [0.2, -0.1]]
-    s.lathe(bell, { weight: 'edge', open: true, crease: 50, sides: 44 })
-    for (const [r, y] of [[0.402, -0.3], [0.542, -0.55], [0.624, -0.82]] as const) s.ring(r, y, 'detail', 0, Math.PI * 2, 44)
-    s.around(16, () => s.line([[0, -0.3, 0.403], [0, -0.55, 0.543], [0, -0.82, 0.624]], 'hair'))
-    s.pane('engines', new THREE.CircleGeometry(0.47, 32).rotateX(Math.PI / 2).translate(0, -0.52, 0))
-    // four small ones on arms
-    s.around(4, () => {
-      s.at([0, 0.18, 1.12], () => {
-        s.bar([0, 0.12, -0.3], [0, 0.12, 0], 0.07, { weight: 'edge' })
-        s.lathe([[0, 0.34], [0.11, 0.3], [0.15, 0.2], [0.15, 0.02], [0.1, -0.04], [0.13, -0.16], [0.21, -0.36], [0.185, -0.36], [0.1, -0.16]], { weight: 'edge', open: true, sides: 24, crease: 35 })
-        s.pane('engines', new THREE.CircleGeometry(0.15, 20).rotateX(Math.PI / 2).translate(0, -0.26, 0))
-      })
-    }, Math.PI / 4)
-  })
-
-  // the neck pieces between decks, so the stack reads as one body
-  s.at([0.05, -1.5, 0], () => { s.drum(0.68, 0.68, 0.12, { weight: 'edge' }); s.around(22, () => s.line([[0, 0, 0.682], [0, 0.12, 0.682]], 'hair')) })
-}
-
-/** A lattice arm from the keel to a deck. */
-function truss(s: Sketch, a: P, b: P, size: number, n: number) {
-  const A = V(...a), B = V(...b)
-  const dir = B.clone().sub(A).normalize()
-  const up = V(-dir.y, dir.x).multiplyScalar(size)
-  const z = V(0, 0, size)
-  const corner = (t: number, i: number) => A.clone().lerp(B, t).addScaledVector(up, i < 2 ? 1 : -1).addScaledVector(z, i % 2 ? 1 : -1)
-  for (let i = 0; i < 4; i++) s.bar(corner(0, i).toArray() as P, corner(1, i).toArray() as P, 0.024, { weight: 'edge', sides: 8 })
-  for (let k = 0; k < n; k++) {
-    const t0 = k / n, t1 = (k + 1) / n
-    for (const [i, j] of [[0, 2], [1, 3], [0, 1], [2, 3]]) s.line(k % 2 ? [corner(t0, i), corner(t1, j)] : [corner(t0, j), corner(t1, i)], 'detail')
-    s.line([corner(t1, 0), corner(t1, 1), corner(t1, 3), corner(t1, 2)], 'hair', true)
-  }
-}
-
-function rigging(s: Sketch) {
-  const inner = (y: number): P => {
-    const { p, out, w } = keelAt(keelT(y))
-    return p.addScaledVector(out, -w * 0.9).toArray() as P
-  }
-  truss(s, inner(1.5), [TOWER_X - 1.7, 1.5, 0], 0.17, 4)
-  truss(s, inner(-0.45), [TOWER_X - 1.08, -0.45, 0], 0.15, 7)
-  truss(s, inner(-2.3), [TOWER_X - 0.8, -2.3, 0], 0.15, 6)
-
-  // stays, like the strings of a harp, from the upper curve to the wide deck
-  for (let i = 0; i < 9; i++) {
-    const { p, out, w } = keelAt(0.045 + i * 0.03)
-    const q = p.clone().addScaledVector(out, -w * 0.95)
-    s.line([q, [TOWER_X - 0.25 - i * 0.165, 1.93 - i * 0.006, 0]], i % 2 ? 'hair' : 'detail')
-  }
-  // and from the lower curve up to the engines
-  for (let i = 0; i < 5; i++) {
-    const { p, out, w } = keelAt(0.95 - i * 0.04)
-    s.line([p.clone().addScaledVector(out, -w * 0.95), [TOWER_X - 0.72, -2.95 + i * 0.05, 0]], i % 2 ? 'hair' : 'detail')
-  }
-
-  // long radiators folded back along the outer side, like a wing
-  for (const [y, len, turn] of [[2.55, 1.35, 0.34], [1.75, 2.05, 0.46], [0.85, 2.6, 0.6], [-0.15, 2.75, 0.76], [-1.15, 2.3, 0.94], [-2.05, 1.5, 1.12]] as const) {
-    const { p, out, w } = keelAt(keelT(y))
-    s.at(p.addScaledVector(out, w * 0.8).toArray() as P, () => {
-      s.box(0.26, 0.26, 0.26, { weight: 'edge' })
-      s.at([-len / 2 - 0.12, 0, 0], () => {
-        const h = 0.34
-        const outline = [V(len / 2, -h * 0.35), V(len / 2, h * 0.35), V(len / 2 - 0.3, h / 2), V(-len / 2 + 0.25, h / 2), V(-len / 2, h * 0.1), V(-len / 2 + 0.05, -h / 2), V(len / 2 - 0.3, -h / 2)]
-        s.loft([-0.03, 0.03].map((z) => outline.map((q) => q.clone().setZ(z))), { weight: 'edge' })
-        for (const z of [-0.033, 0.033]) {
-          for (let i = 1; i < 11; i++) { const x = len / 2 - 0.3 - ((len - 0.55) * i) / 11; s.line([[x, -h / 2, z], [x, h / 2, z]], 'hair') }
-          s.line([[len / 2, 0, z], [-len / 2 + 0.02, 0, z]], 'detail')
-        }
-      })
-    }, [0, 0, turn])
-  }
-
-  // dish on an arm, and a few whips
-  s.at([TOWER_X + 0.8, -0.75, 0.55], () => {
-    s.bar([-0.2, 0, -0.1], [0.55, 0.12, 0.25], 0.03, { weight: 'edge' })
-    s.at([0.62, 0.16, 0.28], () => {
-      s.lathe([[0.02, 0], [0.24, 0.05], [0.42, 0.17], [0.5, 0.28], [0.485, 0.285], [0.4, 0.185], [0.22, 0.07], [0, 0.03]], { weight: 'edge', open: true, sides: 36, crease: 50 })
-      s.around(10, () => s.line([[0, 0.05, 0.245], [0, 0.17, 0.425], [0, 0.28, 0.503]], 'hair'))
-      s.around(3, () => s.line([[0, 0.19, 0.4], [0, 0.55, 0]], 'detail'))
-      s.at([0, 0.55, 0], () => s.ball(0.04, { weight: 'detail' }, 12))
-    }, [0.5, 0.9, -0.95])
-  })
-  for (const [x, y, z, h] of [[1.2, 1.96, 0.9, 0.9], [1.42, 1.94, 0.7, 0.55], [0.5, 1.98, -1.4, 0.75]] as const) {
-    s.line([[TOWER_X + x, y, z], [TOWER_X + x, y + h, z]], 'edge')
-    s.line([[TOWER_X + x - 0.06, y + h * 0.7, z], [TOWER_X + x + 0.06, y + h * 0.7, z]], 'detail')
-  }
-
-  // a small boat hanging from the lower tip
-  const tip = keelAt(0.955).p
-  s.line([tip, V(tip.x, tip.y - 0.55)], 'detail')
-  s.at([tip.x, tip.y - 0.72, 0], () => {
-    s.lathe([[0, -0.42], [0.1, -0.38], [0.17, -0.2], [0.17, 0.1], [0.1, 0.24], [0, 0.27]], { weight: 'edge', sides: 24, crease: 20 })
-    s.at([0, 0.09, 0], () => s.ring(0.172, 0, 'detail', 0, Math.PI * 2, 24))
-    s.ring(0.172, -0.16, 'detail', 0, Math.PI * 2, 24)
-    drumWindow(s, 0.17, -0.09, 0.04, -0.5, 0.5)
-    s.box(0.5, 0.03, 0.12, { weight: 'detail' })
-  }, [0, 0.4, Math.PI / 2 - 0.12])
-}
-
-export const ENGINE: P = [TOWER_X + 0.1, -3.95, 0]
 
 export function buildShip() {
   const s = new Sketch()
-  keel(s)
-  s.at([TOWER_X, 0, 0], () => tower(s))
-  rigging(s)
+  fuselage(s)
+  observatory(s)
+  prow(s)
+  tail(s)
+  for (const side of [1, -1]) {
+    s.at([0, 0, 0], () => {
+      s.at([0, -0.06, 0], () => wing(s), [0, 0, 0.05])
+      s.at([0, 0.16, 0], () => outrigger(s))
+      // horns at the back, bent outwards
+      s.at([0.5, 0.42, -2.9], () => sickle(s, 1.7, 1.5, 2.1), [0, 0, 0.5])
+      // small forward planes
+      s.at([0.42, -0.02, 2.75], () => slab(s, [[0, 0.45], [0.75, 0.05], [0.82, -0.25], [0, -0.35]], 0.06, 0.04), [0, 0, -0.12])
+    }, [0, 0, 0], [side, 1, 1])
+  }
   return s.build()
 }

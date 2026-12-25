@@ -35,8 +35,8 @@ void main() {
 `
 
 const fragmentShader = /* glsl */ `
-uniform vec3 uDeep, uViolet, uBlue, uRose;
-uniform float uTime, uGain, uScale, uWarp, uContrast, uRoseAmount, uGrain, uGrainSize, uStars, uAspect, uHaze;
+uniform vec3 uDeep, uBody, uCool, uAccent;
+uniform float uTime, uGain, uScale, uWarp, uContrast, uAccentAmount, uGrain, uGrainSize, uStars, uAspect, uHaze;
 uniform vec3 uFade; // glow only: centre height or radius fade, see below
 varying vec3 vWorld;
 varying vec3 vLocal;
@@ -69,11 +69,11 @@ vec3 cosmos(vec3 p) {
   float b = soft(q * 0.9 + vec3(21.0, 5.0, -uTime) + uWarp * a * 1.6);
   a = pow(smoothstep(0.22, 0.78, a), uContrast);
   b = pow(smoothstep(0.28, 0.8, b), uContrast);
-  // mostly dark: violet carries it, blue drifts through, rose only at the brightest edge
+  // mostly dark: the body colour carries it, the cool one drifts through, the accent only at the brightest edge
   vec3 c = uDeep * (0.3 + 0.9 * max(a, b));
-  c += uViolet * a * (1.0 - 0.45 * b);
-  c += uBlue * b * b * 0.75;
-  c = mix(c, uRose, uRoseAmount * smoothstep(0.42, 0.95, a) * smoothstep(0.55, 0.05, b));
+  c += uBody * a * (1.0 - 0.45 * b);
+  c += uCool * b * b * 0.75;
+  c = mix(c, uAccent, uAccentAmount * smoothstep(0.42, 0.95, a) * smoothstep(0.55, 0.05, b));
   return c;
 }
 
@@ -104,7 +104,12 @@ void main() {
     vec3 c = cosmos(d * 2.2);
     light = vec3(stars(d) * uStars);
   #else
-    vec3 c = cosmos(vLocal * uFade.x);
+    vec3 c;
+    if (uFade.z < -0.5) {
+      // markings and lamps: always warm, and the same on both sides of the ship
+      vec3 q = vec3(abs(vLocal.x), vLocal.y, vLocal.z) * uFade.x;
+      c = mix(uBody * 1.25, uAccent, smoothstep(0.3, 0.72, soft(q + vec3(5.2, 1.7, uTime * 2.0))));
+    } else c = cosmos(vLocal * uFade.x);
   #endif
   #ifdef SKY
     vec2 s = vScreen * vec2(uAspect, 1.0);
@@ -115,7 +120,7 @@ void main() {
     amount *= uHaze * pow(1.0 - smoothstep(0.0, 1.0, r / (uFade.y * 2.3)), 1.9);
   #endif
   #ifdef GLOW
-    // y is the length of the fade and z what it follows: 0 none, 1 radius, 2 height downwards
+    // y is the length of the fade and z what it follows: -1 marking, 0 none, 1 radius, 2 height downwards
     if (uFade.z > 1.5) amount *= pow(clamp(1.0 + vLocal.y / uFade.y, 0.0, 1.0), 2.2) * pow(abs(vFacing), 2.5);
     else if (uFade.z > 0.5) amount *= pow(clamp(1.0 - length(vLocal.xz - vec2(0.0, -uFade.y * 0.55)) / uFade.y, 0.0, 1.0), 1.5);
   #endif
@@ -138,15 +143,15 @@ export function makeCosmosMaterial(mode: CosmosMode, fade: [number, number, numb
     blending: glow ? THREE.AdditiveBlending : THREE.NoBlending,
     uniforms: {
       uDeep: { value: new THREE.Color() },
-      uViolet: { value: new THREE.Color() },
-      uBlue: { value: new THREE.Color() },
-      uRose: { value: new THREE.Color() },
+      uBody: { value: new THREE.Color() },
+      uCool: { value: new THREE.Color() },
+      uAccent: { value: new THREE.Color() },
       uTime: { value: 0 },
       uGain: { value: 1 },
       uScale: { value: 1 },
       uWarp: { value: 1 },
       uContrast: { value: 1 },
-      uRoseAmount: { value: 0 },
+      uAccentAmount: { value: 0 },
       uGrain: { value: 0 },
       uGrainSize: { value: 1 },
       uStars: { value: 0 },
@@ -161,13 +166,13 @@ export function syncCosmosMaterial(m: THREE.ShaderMaterial, dpr: number) {
   const c = config.cosmos
   const u = m.uniforms
   u.uDeep.value.set(c.deep)
-  u.uViolet.value.set(c.violet)
-  u.uBlue.value.set(c.blue)
-  u.uRose.value.set(c.rose)
+  u.uBody.value.set(c.body)
+  u.uCool.value.set(c.cool)
+  u.uAccent.value.set(c.accent)
   u.uScale.value = c.scale
   u.uWarp.value = c.warp
   u.uContrast.value = c.contrast
-  u.uRoseAmount.value = c.roseAmount
+  u.uAccentAmount.value = c.accentAmount
   u.uGrain.value = c.grain
   u.uGrainSize.value = Math.max(1, Math.round(c.grainSize * dpr))
   u.uStars.value = c.stars

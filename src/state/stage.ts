@@ -6,8 +6,8 @@ import { still } from './input'
 export type PlaceName = 'ship' | 'observatory'
 
 const params = new URLSearchParams(location.search)
-/** Dev only: ?study=<degrees> shows the ship alone and still, ?place=observatory starts inside. */
-export const study = import.meta.env.DEV && params.has('study') ? Number(params.get('study')) || 0 : null
+/** Dev only: ?study=<pitch>,<yaw> in degrees shows the ship alone and still, ?place=observatory starts inside. */
+export const study = import.meta.env.DEV && params.has('study') ? params.get('study')!.split(',').map(Number) : null
 const first: PlaceName = import.meta.env.DEV && params.get('place') === 'observatory' ? 'observatory' : 'ship'
 
 type Stage = { place: PlaceName; hover: boolean; go: (to: PlaceName) => void; point: (on: boolean) => void }

@@ -26,8 +26,8 @@ async function open(query, viewport = { width: 1440, height: 900 }, options = {}
 }
 const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png` })
 
-if (want('study')) for (const [name, deg] of [['front', 0], ['three-quarter', -42], ['side', -80]]) {
-  const p = await open(`?study=${deg}`, { width: 900, height: 1000 })
+if (want('study')) for (const [name, deg] of [['three-quarter', '52,38'], ['top', '90,45'], ['side', '14,74']]) {
+  const p = await open(`?study=${deg}`, { width: 1200, height: 1000 })
   await shot(p, `ship-${name}`)
   await p.close()
 }

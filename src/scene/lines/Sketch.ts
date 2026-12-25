@@ -19,6 +19,8 @@ export type Solid = {
   open?: boolean
   /** hide surfaces only, draw nothing */
   silent?: boolean
+  /** the first so many triangles come in pairs that form one flat-looking panel */
+  paired?: number
 }
 
 /**
@@ -72,10 +74,16 @@ export class Sketch {
     const edges = new Map<string, { a: THREE.Vector3; b: THREE.Vector3; n: THREE.Vector3[] }>()
     const e1 = new THREE.Vector3()
     const e2 = new THREE.Vector3()
+    const cross = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => new THREE.Vector3().crossVectors(e1.subVectors(b, a), e2.subVectors(c, a))
     for (let i = 0; i < pts.length; i += 3) {
       const [a, b, c] = mirrored ? [pts[i], pts[i + 2], pts[i + 1]] : [pts[i], pts[i + 1], pts[i + 2]]
-      const n = new THREE.Vector3().crossVectors(e1.subVectors(b, a), e2.subVectors(c, a))
+      const n = cross(a, b, c)
       if (n.lengthSq() < 1e-14) continue
+      if (i / 3 < (o.paired ?? 0)) {
+        // both halves of a bent panel share one normal, so its diagonal is never drawn
+        const j = (i / 3) % 2 ? i - 3 : i + 3
+        n.add(mirrored ? cross(pts[j], pts[j + 2], pts[j + 1]) : cross(pts[j], pts[j + 1], pts[j + 2]))
+      }
       n.normalize()
       this.fill.push(...a.toArray(), ...b.toArray(), ...c.toArray())
       if (o.silent) continue
@@ -183,16 +191,24 @@ export class Sketch {
         tri(A[j], B[k], A[k])
       }
     }
+    const paired = out.length / 9
     if (!o.loop) {
       const cap = (l: THREE.Vector3[], flip: boolean) => {
         for (let j = 1; j + 1 < n; j++) flip ? tri(l[0], l[j + 1], l[j]) : tri(l[0], l[j], l[j + 1])
       }
       cap(loops[0], false)
       cap(loops[loops.length - 1], true)
+      // faces must look outwards whichever way the loops were drawn
+      let volume = 0
+      for (let i = 0; i < out.length; i += 9) {
+        const [ax, ay, az, bx, by, bz, cx, cy, cz] = out.slice(i, i + 9)
+        volume += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)
+      }
+      if (volume < 0) for (let i = 0; i < out.length; i += 9) for (let k = 3; k < 6; k++) [out[i + k], out[i + k + 3]] = [out[i + k + 3], out[i + k]]
     }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3))
-    return this.solid(g, o)
+    return this.solid(g, { ...o, paired })
   }
 
   /** An open sheet from a grid of points. Goes to the black mesh, or to a named cosmos pane. */
