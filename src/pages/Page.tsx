@@ -16,7 +16,7 @@ export function Page({ title, note, base, children }: { title: string; note: Rea
         <hr />
       </header>
       {status === 'offline' ? (
-        <div className="empty"><h2>The server is not answering</h2><p>Start it with <code>npm start</code>, then try again.</p><button type="button" className="box-button" onClick={() => void load()}>Try again</button></div>
+        <div className="empty"><h2>The server is not answering</h2><p>Start it with <code>npm start</code>, then try again.</p><button type="button" className="box-button cut" onClick={() => void load()}>Try again</button></div>
       ) : status === 'ready' && !data ? (
         <div className="empty"><h2>No characters yet</h2><p>Run <code>npm run sync</code> once to download the character data and art. Then restart the app.</p></div>
       ) : status === 'ready' ? children : null}

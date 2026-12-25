@@ -29,10 +29,10 @@ export function Characters() {
         <Select label="Rarity" value={filters.rarity} options={[['', 'All rarities'], ['5', '5 stars'], ['4', '4 stars']]} onChange={(rarity) => filter({ rarity })} />
         {!quick && <Choice hidden label="Owned" value={filters.owned} options={[['', 'All'], ['yes', 'Owned'], ['no', 'Not owned']]} onChange={(v) => filter({ owned: v })} />}
         {quick && <p className="hint" role="status">Click the ones you own. {owned} so far.</p>}
-        <button type="button" className="box-button" aria-pressed={quick} onClick={() => { setQuick(!quick); if (!quick && id) open(id) }}>{quick ? 'Done' : 'Quick add'}</button>
+        <button type="button" className="box-button cut lead" aria-pressed={quick} onClick={() => { setQuick(!quick); if (!quick && id) open(id) }}>{quick ? 'Done' : 'Quick add'}</button>
       </div>
       {shown.length ? <Grid characters={shown} openId={id} quick={quick} onOpen={open} /> : (
-        <div className="empty"><h2>Nobody fits these filters</h2><button type="button" className="box-button" onClick={() => filter(NO_FILTERS)}>Clear filters</button></div>
+        <div className="empty"><h2>Nobody fits these filters</h2><button type="button" className="box-button cut" onClick={() => filter(NO_FILTERS)}>Clear filters</button></div>
       )}
     </Page>
   )

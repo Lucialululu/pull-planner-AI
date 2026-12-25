@@ -77,7 +77,7 @@ export const config = {
     fov: 34,
     cameraX: -0.9,
     cameraY: 2.9,
-    cameraZ: 16.2,
+    cameraZ: 16.9,
     targetX: 0,
     targetY: 3.25,
     targetZ: -1,

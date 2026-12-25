@@ -7,7 +7,7 @@ import { blackFill, makeLineMaterial, syncLineMaterial } from '../lines/lineMate
 import { places } from '../place'
 import { config } from '../scene.config'
 import { BAY } from '../rooms/bay'
-import { buildObservatory } from './buildObservatory'
+import { buildObservatory, PIVOT } from './buildObservatory'
 
 export function Observatory() {
   const group = useRef<THREE.Group>(null!)
@@ -61,7 +61,7 @@ export function Observatory() {
       <mesh geometry={built.panes.ember} material={ember} />
       {/* light from the window, on the floor and on the stage above it */}
       <mesh geometry={floorShape} material={floor} position-y={0.002} renderOrder={5} dispose={null} />
-      <mesh geometry={stageShape} material={floor} position={[0.95, 0.124, -0.55]} renderOrder={5} dispose={null} />
+      <mesh geometry={stageShape} material={floor} position={[PIVOT.x, 0.124, PIVOT.z]} renderOrder={5} dispose={null} />
       <mesh geometry={built.lines} material={lines} frustumCulled={false} renderOrder={10} raycast={() => null} />
       <mesh
         visible={false}

@@ -86,17 +86,14 @@ h1 {
 .magnetic-face {
   display: block;
   padding: 0.95rem 2.1rem;
-  background: #000;
-  border: 1px solid var(--ink);
   font-size: 1.12rem;
   font-weight: 480;
   font-stretch: 112%;
-  transition: background-color 0.18s, color 0.18s;
+  transition: color 0.18s;
 }
 .magnetic-face > span { display: block; }
-.magnetic:hover .magnetic-face { background: var(--ink); color: #000; }
 .magnetic:focus-visible .magnetic-face { outline: 2px solid var(--ink); outline-offset: 5px; }
-.outside-view .magnetic-face { padding: 0.6rem 1.1rem; font-size: 0.95rem; border-color: var(--line); }
+.outside-view .magnetic-face { padding: 0.6rem 1.3rem; font-size: 0.95rem; --cut: 11px; }
 
 /* pages */
 .page { position: relative; min-height: 100vh; padding: calc(var(--nav) + clamp(28px, 7vh, 76px)) var(--side) 90px; }
@@ -113,7 +110,7 @@ h2 { margin: 0; font-size: 1.5rem; font-weight: 460; font-stretch: 115%; letter-
 
 /* controls */
 button, input, select { font: inherit; color: inherit; }
-.box-button, .tools input, .select select, .count input {
+.tools input, .select-button, .count input {
   height: 44px;
   padding: 0 1rem;
   border: 1px solid var(--faint);
@@ -121,23 +118,63 @@ button, input, select { font: inherit; color: inherit; }
   background: #000;
   transition: border-color 0.15s, background-color 0.15s, color 0.15s;
 }
-.box-button { border-color: var(--line); cursor: pointer; }
-.box-button:hover, .box-button[aria-pressed='true'] { background: var(--ink); color: #000; }
+/* The shape of the important buttons: two cut corners, like the frames of the
+   cards. The outline is a shape in the line colour with a black one inside it. */
+.cut { --cut: 14px; --edge: var(--ink); --fill: #000; position: relative; isolation: isolate; }
+.cut::before, .cut::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--edge);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+.cut::after { inset: 1.25px; background: var(--fill); transition: background-color 0.15s; }
+.lead .cut, .cut.lead { --edge: linear-gradient(105deg, var(--ink) 40%, var(--ember)); }
+.magnetic:hover .cut, .box-button:hover, .box-button[aria-pressed='true'] { --fill: var(--ink); color: #000; }
+.box-button { height: 44px; padding: 0 1.3rem; border: 0; background: none; --cut: 11px; cursor: pointer; transition: color 0.15s; }
 .text-button { padding: 0.35rem 0; border: 0; background: none; text-decoration: underline; text-decoration-color: var(--faint); cursor: pointer; }
 .text-button:hover, .text-button:has(:focus-visible) { text-decoration-color: currentColor; }
 input::placeholder { color: var(--quiet); opacity: 1; }
-.tools input:hover, .select select:hover, .count input:hover { border-color: var(--line); }
+.tools input:hover, .select-button:hover, .select-button[aria-expanded='true'], .count input:hover { border-color: var(--line); }
 
 .tools { position: sticky; z-index: 3; top: var(--nav); margin: 0 calc(var(--side) * -1) 1rem; padding: 10px var(--side); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .app[data-scrolled='true'] .tools { background: #000; }
 .tools input[type='search'] { flex: 1 1 13rem; min-width: 0; max-width: 24rem; appearance: none; }
 .tools > .box-button { margin-left: auto; min-width: 7.2rem; }
-.select select {
-  padding-right: 2.2rem;
-  appearance: none;
-  cursor: pointer;
-  background: #000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23f4f2ee'/%3E%3C/svg%3E") right 0.9rem center no-repeat;
+
+/* dropdown list */
+.select { position: relative; }
+.select-button { display: flex; align-items: center; gap: 0.9rem; width: 100%; text-align: left; cursor: pointer; }
+.select-button svg { flex: none; width: 10px; height: 6px; fill: none; stroke: currentColor; transition: transform 0.15s; }
+.select-button[aria-expanded='true'] svg { transform: scaleY(-1); }
+/* every option lies on the same spot unseen, so the button is as wide as the longest one and never jumps */
+.select-value { flex: 1; display: grid; white-space: nowrap; }
+.select-value > * { grid-area: 1 / 1; }
+.select-value > [aria-hidden] { visibility: hidden; height: 0; }
+.select-list {
+  position: absolute;
+  z-index: 4;
+  /* shares its edges with the button, so the two read as one shape */
+  top: calc(100% - 1px);
+  left: 0;
+  min-width: 100%;
+  max-height: min(60vh, 420px);
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  background: #000;
+  border: 1px solid var(--line);
+  scrollbar-color: #55525c #000;
+  animation: unfold 0.14s ease-out;
 }
+.select-list[data-up='true'] { top: auto; bottom: calc(100% - 1px); }
+@keyframes unfold { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0); } }
+.select-list li { position: relative; padding: 0.5rem 0.8rem 0.5rem 1.4rem; white-space: nowrap; color: var(--quiet); cursor: pointer; }
+.select-list li[aria-selected='true'] { color: var(--ink); }
+.select-list li[aria-selected='true']::before { content: ''; position: absolute; left: 0.55rem; top: 50%; width: 6px; height: 6px; margin-top: -3px; background: var(--ember); }
+.select-list li[data-active='true'] { background: var(--ink); color: #000; }
 .hint { margin: 0 0 0 0.6rem; }
 
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -231,8 +268,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 @media (max-width: 900px) {
   .tools { position: static; }
   .tools input[type='search'], .choice { flex: 1 1 100%; max-width: none; }
-  .select, .select select { flex: 1 1 auto; }
-  .select select { width: 100%; }
+  .select { flex: 1 1 auto; }
   .tools > .box-button { margin: 0; flex: 1; }
   .pulls-form { grid-template-columns: 1fr; }
 }

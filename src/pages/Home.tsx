@@ -25,6 +25,7 @@ function Outside({ shown }: { shown: boolean }) {
       <svg className="leader" aria-hidden="true"><polyline ref={line} /><circle ref={dot} r="3" /></svg>
       <div ref={box} className="board">
         <Magnetic
+          className="lead"
           data-cursor="Enter"
           onClick={() => go('observatory')}
           onPointerEnter={() => point(true)}

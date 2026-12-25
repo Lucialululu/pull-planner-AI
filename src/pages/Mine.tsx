@@ -73,7 +73,7 @@ function Transfer() {
         {file && (
           <p>
             This replaces your {count(roster)} characters, pulls and settings with the file from {String(file.exported).slice(0, 10)}, which has {count(file.roster)} characters.{' '}
-            <button type="button" className="box-button" onClick={() => void replace()}>Replace</button>{' '}
+            <button type="button" className="box-button cut" onClick={() => void replace()}>Replace</button>{' '}
             <button type="button" className="text-button" onClick={() => setFile(null)}>Cancel</button>
           </p>
         )}

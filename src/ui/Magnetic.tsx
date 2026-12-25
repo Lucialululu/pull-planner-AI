@@ -35,7 +35,7 @@ export function Magnetic({ children, className = '', ...rest }: ButtonHTMLAttrib
 
   return (
     <button ref={root} type="button" className={`magnetic ${className}`} {...rest}>
-      <span ref={face} className="magnetic-face">
+      <span ref={face} className="magnetic-face cut">
         <span ref={text}>{children}</span>
       </span>
     </button>
