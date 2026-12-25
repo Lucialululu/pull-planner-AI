@@ -36,7 +36,7 @@ type Stage = {
 // Everything in these objects changes every frame while something moves, so it is not React state.
 
 /** The crossfade in progress. The view only matters inside. */
-export const fade: { from: PlaceName | null; view: View; t: number } = { from: null, view: viewOf('/'), t: 1 }
+export const fade: { from: PlaceName | null; view: View; t: number; /** the old view walks towards the door */ door: boolean } = { from: null, view: viewOf('/'), t: 1, door: false }
 /** The camera on its way to the current view. `start` asks the scene to remember where it was. */
 export const flight = { t: 1, start: false }
 /** The jump. The numbers run from 0 to 1. */
@@ -60,9 +60,9 @@ export const useStage = create<Stage>((set, get) => ({
   },
 }))
 
-function startFade(from: PlaceName, view: View, duration: number) {
+function startFade(from: PlaceName, view: View, duration: number, door = false) {
   fadeTween?.kill()
-  Object.assign(fade, { from, view, t: 0 })
+  Object.assign(fade, { from, view, t: 0, door })
   useStage.setState({ settled: false })
   fadeTween = gsap.to(fade, {
     t: 1,
@@ -80,21 +80,27 @@ function rest() {
 
 // ---------------------------------------------------------------- moving about inside
 
+let throughDoor = false
+/** The next way to the lobby leads through the door of the room, and not back the way I came. */
+export const takeDoor = () => void (throughDoor = true)
+
 /** The scene follows the address. */
 export function show(path: string) {
+  const door = throughDoor && !still.matches
+  throughDoor = false
   const view = viewOf(path)
   const { place, view: old, settled } = useStage.getState()
   if (view.spot === old.spot && view.page === old.page) return
   if (jump.mode) endJump()
   moving?.kill()
   // between the lobby and a room the camera flies through the doorway; from room to room the picture changes over
-  if (place === 'inside' && settled && !still.matches && (!view.spot || !old.spot || view.spot === old.spot)) {
+  if (place === 'inside' && settled && !door && !still.matches && (!view.spot || !old.spot || view.spot === old.spot)) {
     Object.assign(flight, { t: 0, start: true })
     useStage.setState({ view, hover: null, settled: false })
     moving = gsap.to(flight, { t: 1, duration: config.motion.fly, ease: 'power3.inOut', onUpdate: () => wake.invalidate(), onComplete: rest })
   } else {
     flight.t = 1
-    startFade(place, old, still.matches ? 0.3 : place === 'inside' ? 0.55 : config.motion.crossfade)
+    startFade(place, old, still.matches ? 0.3 : door ? config.motion.door : place === 'inside' ? 0.55 : config.motion.crossfade, door)
     arrived()
     useStage.setState({ place: 'inside', view, hover: null })
   }

@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { Body } from '../lines/Body'
 import { Sketch } from '../lines/Sketch'
+import { exitDoor, exitShape, hatch } from './parts'
+import { ROOMS } from './rooms'
 
 const V = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z)
 
@@ -116,13 +118,26 @@ export function buildUpcoming() {
     }), { weight: i % 2 ? 'edge' : 'contour', crease: 14 })
   }
   s.at([0, 7.5, FAR], () => s.lathe([[1.2, 0.2], [1.2, 0], [0.8, -0.12], [0.8, 0.2]], { weight: 'contour', open: true, sides: SIDES * 2 }))
+  s.pane('glass', new THREE.CircleGeometry(0.82, SIDES * 2).rotateX(Math.PI / 2).translate(0, 7.62, FAR))
   // rings and marks on the floor, like a dial
   s.at([0, 0.006, FAR], () => {
     for (const [r, w] of [[4.2, 'detail'], [6.6, 'hair'], [6.9, 'hair']] as const) s.ring(r, 0, w, 0, Math.PI * 2, 120)
     s.around(72, (i) => s.line([[0, 0, 6.6], [0, 0, i % 6 ? 6.72 : 6.9]], 'hair'))
     s.around(12, () => s.line([[0, 0, 4.2], [0, 0, 6.6]], 'hair'))
   })
-  s.at([1.4 - PIVOT.x * 1.3, 0, FAR + 0.4 - PIVOT.z * 1.3], () => telescope(s), [0, 0, 0], 1.3)
-  for (const a of [-2.1, 2.3]) s.at([Math.sin(a) * 7.2, 0, FAR + Math.cos(a) * 7.2], () => console_(s), [0, a + Math.PI, 0])
+  s.at([0.5 - PIVOT.x * 1.3, 0, FAR + 0.4 - PIVOT.z * 1.3], () => telescope(s), [0, 0, 0], 1.3)
+  for (const a of [-2.1, 3.0]) s.at([Math.sin(a) * 7.2, 0, FAR + Math.cos(a) * 7.2], () => console_(s), [0, a + Math.PI, 0])
+  // the way back to the lobby: a lock that stands into the room from the wall
+  const { at, turn } = ROOMS[0].exit
+  s.at(at, () => {
+    const outer = hatch(2.7, 3.55, 0.6)
+    s.solid(new THREE.ShapeGeometry(new THREE.Shape([...outer, ...exitShape().reverse()].map(([x, y]) => new THREE.Vector2(x, y)))), { weight: 'contour', open: true })
+    for (let i = 0; i + 1 < outer.length; i++) {
+      const [ax, ay] = outer[i], [bx, by] = outer[i + 1]
+      s.sheet((u, v) => V(ax + (bx - ax) * u, ay + (by - ay) * u, -2.4 * v), 1, 1, { silent: true })
+      if (i) s.line([[ax, ay, 0], [ax, ay, -2.4]], 'edge')
+    }
+    exitDoor(s)
+  }, [0, turn, 0])
   return s.build()
 }

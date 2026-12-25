@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { Sketch } from '../lines/Sketch'
-import { joints, lamp, outline, outlineAt, panel, plate, strip, wall } from './parts'
+import { exitDoor, exitShape, joints, lamp, outline, outlineAt, panel, plate, strip, wall } from './parts'
+import { ROOMS } from './rooms'
 
 /** Where the two boards stand in the news room; also used for what the mouse can hit. */
-export const BOARD = { w: 5.4, h: 2.55, y: 0.5, z: -8 }
-export const BOARDS = [{ x: -3.55, turn: 0.12, text: 'OFFICIAL' }, { x: 2.55, turn: -0.12, text: 'LEAKS' }] as const
+export const BOARD = { w: 4.4, h: 2.5, y: 0.55, z: -8 }
+export const BOARDS = [{ x: -4.2, turn: 0.14, text: 'OFFICIAL' }, { x: 3.2, turn: -0.14, text: 'LEAKS' }] as const
 const X0 = -7.6, X1 = 6.6, Z = -9, H = 3.6, IN = -0.52
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
@@ -48,31 +49,34 @@ export function buildNews() {
   plate(s, X0, X1, Z, 0, 0)
   joints(s, X0, X1, Z, 0, 1.4)
   plate(s, X0, X1, Z, 0, H)
+  const door = ROOMS[1].exit.at[0]
   s.at([0, 0, Z], () => {
-    wall(s, X0, X1, H)
-    for (let x = X0 + 1.42; x < X1 - 0.5; x += 1.42) s.line([[x, 0, 0.005], [x, H, 0.005]], 'hair')
-    strip(s, [X0 + 0.3, 0.16, 0.01], [X1 - 0.3, 0.16, 0.01], [0, 0.045, 0])
+    wall(s, X0, X1, H, { door: exitShape(door) })
+    s.at([door, 0, 0], () => exitDoor(s))
+    for (const x of [-6.2, -4.8, -3.4, 2.4, 3.8, 5.2]) s.line([[x, 0, 0.005], [x, H, 0.005]], 'hair')
+    strip(s, [X0 + 0.3, 0.16, 0.01], [door - 1.2, 0.16, 0.01], [0, 0.045, 0])
+    strip(s, [door + 1.2, 0.16, 0.01], [X1 - 0.3, 0.16, 0.01], [0, 0.045, 0])
   })
   for (const [x, turn] of [[X0, Math.PI / 2], [X1, -Math.PI / 2]] as const) s.at([x, 0, (Z + IN) / 2], () => {
     wall(s, (Z - IN) / 2, (IN - Z) / 2, H)
     for (let i = 0; i < 4; i++) s.at([-3.3 + i * 2.2, 0.5, 0], () => { panel(s, 1.8, 2.5, 0.2, 0.01, 'edge'); for (let k = 1; k < 9; k++) s.line([[-0.7, k * 0.28, 0.012], [0.7, k * 0.28, 0.012]], 'hair') })
   }, [0, turn, 0])
-  // beams under the ceiling, and rails that carry the lamps
+  // beams under the ceiling, and lamps on one of them
   for (let z = -1.2; z > Z; z -= 1.9) s.at([(X0 + X1) / 2, H - 0.13, z], () => s.box(X1 - X0, 0.26, 0.2, { weight: 'edge' }))
-  s.at([-0.5, H - 0.42, -5.95], () => s.box(12.4, 0.07, 0.07, { weight: 'edge' }))
-  for (const x of [-5.3, -3.5, -1.7, 0.8, 2.6, 4.4]) s.at([x, H - 0.62, -5.95], () => s.at([0, 0, 0], () => lamp(s, 0, -0.1, 0, 0.3, 0.17), [-0.75, 0, 0]))
+  for (const x of [-5.7, -4.2, -2.7, 1.7, 3.2, 4.7]) s.at([x, H - 0.66, -5], () => { s.line([[0, 0.12, 0], [0, 0.4, 0]], 'edge'); s.at([0, 0, 0], () => lamp(s, 0, -0.1, 0, 0.26, 0.17), [-0.75, 0, 0]) })
 
   BOARDS.forEach(({ x, turn }, side) => s.at([x, 0, BOARD.z], () => {
     const { w, h } = BOARD
-    s.at([0, BOARD.y / 2, -0.12], () => s.box(w - 1.2, BOARD.y, 0.34, { weight: 'edge' }))
+    // the foot ends behind the board, so the two edges do not run side by side
+    s.at([0, BOARD.y / 2 + 0.1, -0.23], () => s.box(w - 1, BOARD.y + 0.2, 0.32, { weight: 'edge' }))
     s.at([0, BOARD.y, 0], () => {
       panel(s, w, h, 0.32, 0.14)
       const left = -w / 2 + 0.3
       if (side === 0) {
         outlineAt(s, outline(w, h, 0.32, 0.1), 0.006, 'detail')
         // in order: one large, then a tidy grid
-        notice(s, left, 0.3, 1.9, 1.42, 1, true)
-        for (let i = 0; i < 6; i++) notice(s, left + 2.08 + (i % 3) * 0.97, i < 3 ? 1.08 : 0.3, 0.84, 0.64, 2 + i)
+        notice(s, left, 0.3, 1.66, 1.36, 1, true)
+        for (let i = 0; i < 4; i++) notice(s, left + 1.82 + (i % 2) * 1.01, i < 2 ? 1.05 : 0.3, 0.97 - 0.02, 0.61, 2 + i)
       } else {
         // the inner line is broken, and the slips hang as they came in
         const edge = outline(w, h, 0.32, 0.1)
@@ -81,13 +85,15 @@ export function buildNews() {
           const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 0.18))
           for (let k = 0; k < n; k++) s.line([[ax + ((bx - ax) * (k + 0.2)) / n, ay + ((by - ay) * (k + 0.2)) / n, 0.006], [ax + ((bx - ax) * (k + 0.75)) / n, ay + ((by - ay) * (k + 0.75)) / n, 0.006]], 'detail')
         })
-        for (const [nx, ny, nw, nh, r, seed] of [[-1.72, 0.98, 1.2, 0.94, 0.06, 11], [-0.3, 0.86, 1.06, 0.76, -0.08, 12], [1.02, 1.0, 1.14, 0.9, 0.05, 13], [2.04, 1.62, 0.66, 0.5, -0.1, 14], [2.0, 0.7, 0.7, 0.56, 0.09, 15]]) {
+        for (const [nx, ny, nw, nh, r, seed] of [[-1.3, 0.94, 1.12, 0.92, 0.06, 11], [0.06, 0.84, 1.04, 0.76, -0.07, 12], [1.42, 1.5, 0.92, 0.7, 0.07, 13], [1.46, 0.62, 0.8, 0.56, -0.09, 14]]) {
           s.at([nx, ny, 0], () => notice(s, -nw / 2, -nh / 2, nw, nh, seed), [0, 0, r])
         }
       }
     })
   }, [0, turn, 0]))
-  s.at([-0.5, 0, -7.6], () => desk(s), [0, 0, 0], [1, 0.84, 1])
+  // the desk stands to one side, so the way to the door stays free
+  for (const k of [-0.95, 0.95]) strip(s, [door + k - 0.02, 0.006, Z + 0.4], [door + k * 1.25 - 0.02, 0.006, -1.2], [0.04, 0, 0])
+  s.at([-5.3, 0, -6.2], () => desk(s), [0, 0.3, 0], [0.72, 0.84, 0.72])
   s.at([-2.9, 0, -1.6], () => camera(s), [0, 0.12, 0])
   return s.build()
 }

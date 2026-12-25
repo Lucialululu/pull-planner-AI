@@ -9,7 +9,8 @@ import { Review } from './pages/Review'
 import { Coming, Upcoming } from './pages/Upcoming'
 import { useRoster } from './roster/store'
 import Stage from './scene/Stage'
-import { trackMouse } from './state/input'
+import { scrollToPage, trackMouse } from './state/input'
+import { pageTop, spotOf } from './state/spots'
 import { show, skip, study, useStage } from './state/stage'
 import { Cursor } from './ui/Cursor'
 
@@ -18,7 +19,10 @@ const DevPanel = import.meta.env.DEV ? lazy(() => import('./scene/DevPanel')) : 
 /** Without WebGL everything still works, only the drawings are missing. */
 const canDraw = !!document.createElement('canvas').getContext('webgl2')
 
-/** A page starts at its top; going back or forward returns to where I was. The browser's own way fails when the pages differ in height. */
+/** What waits below the scene, for the lobby and for each room. */
+const BELOW = ['What’s new', 'See the banners', 'Read the news', 'Browse everyone', 'Roster and pulls']
+
+/** A room starts with its scene; pages further in start with their text. Going back or forward returns to where I was. The browser's own way fails when the pages differ in height. */
 const places = new Map<string, number>()
 function useScroll() {
   const { pathname, key } = useLocation()
@@ -26,16 +30,21 @@ function useScroll() {
   const first = pathname.split('/')[1]
   // the panel of a character and the two sides of the news stay where they are; an announced character is a page of its own
   const page = first === 'upcoming' ? pathname : first
-  const latest = useRef('')
+  const spot = spotOf(pathname)
+  const further = pathname === '/update' || /^\/upcoming\/./.test(pathname)
+  const latest = useRef({ page: '', spot: 0 })
   useLayoutEffect(() => {
-    const same = latest.current === page
-    if (how === 'POP') { if (latest.current) window.scrollTo(0, places.get(key) ?? 0) } else if (!same) window.scrollTo(0, 0)
-    latest.current = page
+    const before = latest.current
+    // whoever moves between the pages of one room has seen its scene
+    const start = canDraw && (further || (spot && spot === before.spot)) ? pageTop() : 0
+    if (how === 'POP' && before.page) window.scrollTo(0, places.get(key) ?? start)
+    else if (how === 'POP') { if (further && !window.scrollY) window.scrollTo(0, start) } else if (before.page !== page) window.scrollTo(0, start)
+    latest.current = { page, spot }
     const keep = () => void places.set(key, window.scrollY)
     keep()
     window.addEventListener('scroll', keep, { passive: true })
     return () => window.removeEventListener('scroll', keep)
-  }, [page, key, how])
+  }, [page, spot, further, key, how])
   useEffect(() => {
     // reloading is still up to the browser
     history.scrollRestoration = 'manual'
@@ -87,6 +96,9 @@ export function App() {
             <NavLink to="/mine">My characters</NavLink>
             <JobNote />
           </nav>
+          {canDraw && place === 'inside' && !jumping && (
+            <div className="down"><button type="button" className="box-button cut lead" onClick={scrollToPage}>{BELOW[spotOf(pathname)]}</button></div>
+          )}
           <Routes>
             <Route path="/" element={<Home drawn={canDraw} />} />
             <Route path="/characters/:id?" element={<Characters />} />

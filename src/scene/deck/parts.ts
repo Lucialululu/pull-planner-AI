@@ -6,14 +6,6 @@ type P = [number, number, number]
 export type Flat = [number, number][]
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
-/** A closed strip of ember light between two outlines. */
-export function loopBand(s: Sketch, a: THREE.Vector3[], b: THREE.Vector3[]) {
-  for (let i = 0; i < a.length; i++) {
-    const n = (i + 1) % a.length
-    s.sheet((u, v) => a[i].clone().lerp(a[n], u).lerp(b[i].clone().lerp(b[n], u), v), 2, 1, 'ember')
-  }
-}
-
 // ------------------------------------------------------------------ walls and openings
 
 /** The outline of a doorway standing on y = 0, with cut upper corners. Runs from the lower left around the top. */
@@ -149,4 +141,20 @@ export function display(s: Sketch, o: Slot) {
       s.at([0, 0, 0], () => { s.ring(r, 0, 'detail', 0, Math.PI * 2, 48); s.ring(r * 0.62, 0, 'hair', 0.5, 2.6, 48) }, [Math.PI / 2, 0, 0])
     })
   }, [0, o.turn, 0])
+}
+
+/** The door back to the lobby: `EXIT.w` by `EXIT.h`, closed, with light in its seam. Its wall needs an opening of the same shape. */
+export const EXIT = { w: 1.5, h: 2.3, cut: 0.34 }
+export const exitShape = (x = 0) => moved(hatch(EXIT.w, EXIT.h, EXIT.cut), x, 0)
+export function exitDoor(s: Sketch) {
+  const deep = 0.42, { w, h, cut } = EXIT
+  frame(s, hatch(w, h, cut), deep, { wide: 0.22, out: 0.13 })
+  s.solid(new THREE.ShapeGeometry(new THREE.Shape(hatch(w, h, cut).map(([x, y]) => new THREE.Vector2(x, y)))).translate(0, 0, -deep), { silent: true, open: true })
+  s.solid(new THREE.PlaneGeometry(w, deep).rotateX(-Math.PI / 2).translate(0, 0.002, -deep / 2), { silent: true, open: true })
+  // two leaves with a panel each, and the lit seam between them
+  for (const k of [-1, 1]) {
+    s.line([[k * 0.05, 0.02, -deep + 0.01], [k * 0.05, h - 0.02, -deep + 0.01]], 'edge')
+    s.line(([[0.17, 0.22], [0.17, h - 0.34], [0.44, h - 0.34], [0.58, h - 0.48], [0.58, 0.22]] as Flat).map(([x, y]) => V(x * k, y, -deep + 0.01)), 'detail', true)
+  }
+  s.sheet((u, v) => V(-0.018 + u * 0.036, 0.05 + v * (h - 0.1), -deep + 0.012), 1, 8, 'ember')
 }

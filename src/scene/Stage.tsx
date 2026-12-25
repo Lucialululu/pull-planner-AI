@@ -2,7 +2,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { mouse, still } from '../state/input'
-import { heroEnd, NAV } from '../state/spots'
+import { pageTop } from '../state/spots'
 import { fade, flight, insideReady, jump, useStage, wake, type PlaceName, type View } from '../state/stage'
 import { jumpHole, Tunnel } from './jump/Tunnel'
 import { places, type Frame } from './place'
@@ -191,7 +191,7 @@ export default function Stage() {
   useEffect(() => {
     // the picture scrolls away with the page; once it is gone there is nothing to draw
     const follow = () => {
-      const gone = window.scrollY > heroEnd(useStage.getState().view.page, window.innerWidth, window.innerHeight) - NAV
+      const gone = window.scrollY > pageTop()
       if (gone !== useStage.getState().away) useStage.setState({ away: gone })
     }
     follow()

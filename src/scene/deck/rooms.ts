@@ -20,6 +20,8 @@ export type Room = {
   door: { at: P; size: [number, number] }
   /** light on the lobby floor in front of it */
   glow: { at: P; reach: number }
+  /** the door back to the lobby, inside the room: the middle of its sill, and where it faces */
+  exit: { at: P; turn: number }
   lamps: Lamp[]
   beam: Beam
   cones: Cone[]
@@ -51,10 +53,12 @@ export const ROOMS: Room[] = [
   { // the observatory
     at: [6.7, 0.9, -12], turn: 0,
     way: [6.7, 3.2, -9], door: { at: [6.7, 3.9, -11.4], size: [6.6, 6.2] }, glow: { at: [6.7, 0.02, -7.6], reach: 5 },
+    exit: { at: [7.35, 0, -8.71], turn: -1.342 },
     lamps: [
       { at: [0, 3, -17], reach: 17, power: 0.3, color: RED },
-      { at: [1.4, 0.5, -9.6], reach: 6, power: 0.24, color: WARM },
+      { at: [0.5, 0.5, -9.6], reach: 6, power: 0.24, color: WARM },
       { at: [-4.5, 5, -2], reach: 14, power: 0.2, color: PALE },
+      { at: [5.75, 1.4, -8.1], reach: 5, power: 0.28, color: WARM },
     ],
     beam: { from: [7.5, 12, -25], to: [0.4, 0, -7.5], angle: 46, reach: 60, power: 0.32, color: PALE },
     cones: [],
@@ -62,11 +66,13 @@ export const ROOMS: Room[] = [
   { // the news room
     at: [-11.5, 0, -5], turn: 0,
     way: [-11.5, 1.75, -2.6], door: { at: [-9.9, 1.6, -4.7], size: [10, 3.5] }, glow: { at: [-11.5, 0.02, -2.6], reach: 4 },
+    exit: { at: [-0.5, 0, -9], turn: 0 },
     lamps: [
       { at: [-3.4, 3.1, -5.8], reach: 6, power: 0.24, color: PALE },
       { at: [2.5, 3.1, -5.8], reach: 6, power: 0.24, color: PALE },
       { at: [-0.5, 0.3, -8.4], reach: 7, power: 0.2, color: WARM },
-      { at: [-0.5, 2, 0], reach: 9, power: 0.05, color: PALE },
+      { at: [-0.5, 1.4, -7.4], reach: 4.6, power: 0.24, color: WARM },
+      { at: [-0.5, 2.6, -1], reach: 11, power: 0.14, color: PALE },
     ],
     beam: { from: [-6.6, 3.4, -1.2], to: [1.2, 0.4, -8], angle: 78, reach: 24, power: 0.16, color: PALE },
     cones: [],
@@ -74,10 +80,11 @@ export const ROOMS: Room[] = [
   { // the office
     at: [-9.9, 4.1, -5], turn: 0,
     way: [-9.9, 6.1, -2], door: { at: [-9.9, 6.6, -4.6], size: [10, 4.6] }, glow: { at: [-9.9, 0.02, -1], reach: 0.01 },
+    exit: { at: [2.85, 0, -9.4], turn: 0 },
     lamps: [
-      { at: [-1.4, 2.6, -7], reach: 9, power: 0.3, color: PALE },
+      { at: [-2.3, 2.6, -7], reach: 9, power: 0.3, color: PALE },
       { at: [-5.6, 1.4, -4.6], reach: 5, power: 0.2, color: WARM },
-      { at: [2.8, 1.4, -4.6], reach: 5, power: 0.2, color: WARM },
+      { at: [2.85, 1.4, -7.8], reach: 5, power: 0.26, color: WARM },
       { at: [-1.4, 0.3, -8.6], reach: 5, power: 0.22, color: RED },
     ],
     beam: { from: [-1.4, 4.1, -8.9], to: [-1.4, 0, -4.2], angle: 92, reach: 22, power: 0.2, color: PALE },
@@ -86,14 +93,16 @@ export const ROOMS: Room[] = [
   { // my quarters
     at: [12.8, 0, -7.5], turn: -1.116,
     way: [10.4, 1.7, -6.3], door: { at: [12.6, 2.6, -7.4], size: [7.6, 5.2] }, glow: { at: [10.6, 0.02, -6.4], reach: 3.4 },
+    exit: { at: [-4.65, 0, -7], turn: 0 },
     lamps: [
-      { at: [4.05, 2.1, -4.4], reach: 6, power: 0.3, color: WARM },
-      { at: [0.75, 0.2, -4], reach: 4, power: 0.26, color: WARM },
-      { at: [-3, 2, -4.4], reach: 6, power: 0.16, color: RED },
-      { at: [0, 3, 0], reach: 9, power: 0.14, color: PALE },
+      { at: [5.3, 2.1, -5.8], reach: 6.5, power: 0.3, color: WARM },
+      { at: [2.3, 0.2, -5.4], reach: 4, power: 0.26, color: WARM },
+      { at: [-4.65, 1.4, -5.6], reach: 5, power: 0.24, color: WARM },
+      { at: [-1.75, 2, -5.6], reach: 6, power: 0.14, color: RED },
+      { at: [0, 3, -1], reach: 11, power: 0.16, color: PALE },
     ],
-    beam: { from: [-7.4, 6.4, -13], to: [-1.6, 0, -2.9], angle: 40, reach: 40, power: 0.42, color: PALE },
-    cones: [{ at: [4.05, 2.28, -4.5], top: 0.26, foot: 0.95, reach: 1.5 }],
+    beam: { from: [-4.6, 6.4, -13.3], to: [-0.45, 0, -4.2], angle: 40, reach: 40, power: 0.42, color: PALE },
+    cones: [{ at: [5.3, 2.28, -5.9], top: 0.26, foot: 0.8, reach: 1.5 }],
   },
 ]
 

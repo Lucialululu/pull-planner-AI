@@ -2,9 +2,9 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { useThree } from '@react-three/fiber'
 import { useNavigate } from 'react-router'
 import * as THREE from 'three'
-import { still } from '../../state/input'
+import { scrollToPage, still } from '../../state/input'
 import { heroEnd, NAV, SPOTS } from '../../state/spots'
-import { flight, jump, useStage, type View } from '../../state/stage'
+import { fade, flight, jump, takeDoor, useStage, type View } from '../../state/stage'
 import { makeCosmosMaterial, syncCosmosMaterial } from '../cosmos/cosmosMaterial'
 import { makeLineMaterial, syncLineMaterial } from '../lines/lineMaterial'
 import type { Built } from '../lines/Sketch'
@@ -14,11 +14,12 @@ import { config } from '../scene.config'
 import { buildLobby } from './buildLobby'
 import { BOARD, BOARDS, buildNews } from './buildNews'
 import { buildUpcoming } from './buildObservatory'
-import { buildOffice, SCREENS } from './buildOffice'
+import { buildOffice, SCREENS, TERMINALS } from './buildOffice'
 import { buildQuarters, QUARTERS } from './buildQuarters'
 import { Pictures } from './Pictures'
 import { LOBBY, placed, ROOMS, type Cone, type Sign } from './rooms'
 import { coneShape, Signs } from './Signs'
+import { Terminals } from './Terminals'
 
 const { lerp, degToRad, radToDeg } = THREE.MathUtils
 const VIEWS = ['home', ...SPOTS.map((s) => s.id)] as const
@@ -39,11 +40,18 @@ function setPose(pose: Pose, view: View, w: number, h: number) {
   pose.p.set(c.x, c.y, c.z).applyMatrix4(PLACED[view.spot])
   target.set(c.targetX, c.targetY, c.targetZ).applyMatrix4(PLACED[view.spot])
   pose.q.setFromRotationMatrix(look.lookAt(pose.p, target, UP))
-  pose.end = heroEnd(view.page, w, h)
+  pose.end = heroEnd(w, h)
   // a picture narrower than the one it was composed for sees a wider angle, up to a point
   const wide = Math.max(1, c.aspect / (w / (pose.end - NAV)))
   pose.fov = Math.min(74, radToDeg(2 * Math.atan(Math.tan(degToRad(c.fov / 2)) * wide)))
   Object.assign(pose, { near: c.near, far: c.far, drift: c.drift })
+}
+/** Right in front of the door that leads back to the lobby. */
+function setDoorPose(pose: Pose, view: View) {
+  const { at, turn } = ROOMS[view.spot - 1].exit, off = 1.5
+  pose.p.set(at[0] + Math.sin(turn) * off, 1.5, at[2] + Math.cos(turn) * off).applyMatrix4(PLACED[view.spot])
+  target.set(at[0], 1.35, at[2]).applyMatrix4(PLACED[view.spot])
+  pose.q.setFromRotationMatrix(look.lookAt(pose.p, target, UP))
 }
 function mixPose(a: Pose, b: Pose, k: number, out: Pose) {
   out.p.lerpVectors(a.p, b.p, k)
@@ -80,7 +88,14 @@ function useDeck() {
       light: { level: 1, on: 0 },
     }))
     if (import.meta.env.DEV) console.info(`rooms: ${zones.map((z) => z.built.segments).join(' + ')} line segments, built in ${Math.round(performance.now() - t0)} ms`)
-    return { zones, doors }
+    // the doors inside the rooms, each with its sign and the light on the floor before it
+    const exits = ROOMS.map(({ exit: { at, turn } }) => ({
+      sign: [{ text: 'Lobby', at: [at[0] + Math.sin(turn) * 0.02, 2.9, at[2] + Math.cos(turn) * 0.02], turn, size: 0.27 }] as Sign[],
+      material: makeCosmosMaterial('glow', [0.13, 2.4, 1]),
+      shape: new THREE.PlaneGeometry(4.8, 4.8).rotateX(-Math.PI / 2).translate(0, 0, -2.4 * 0.55),
+      light: { level: 1, on: 0 },
+    }))
+    return { zones, doors, exits }
   }, [])
 }
 /** Which room a sign of the lobby belongs to. */
@@ -90,7 +105,7 @@ const signsOf = (i: number) => LOBBY.signs.filter((s) => (i === 3 ? s.text === '
 export function Deck() {
   const group = useRef<THREE.Group>(null!)
   const groups = useRef<(THREE.Group | null)[]>([])
-  const { zones, doors } = useDeck()
+  const { zones, doors, exits } = useDeck()
   const gl = useThree((s) => s.gl)
 
   // nothing in the rooms moves, so their shadows are drawn once
@@ -100,7 +115,7 @@ export function Deck() {
   }, [gl, zones])
 
   useLayoutEffect(() => {
-    const goal = makePose(), from = makePose(), now = makePose()
+    const goal = makePose(), from = makePose(), now = makePose(), door = makePose()
     let start = 0 // the room the flight began in
     let last = 0
     const back = new THREE.Vector3(), way = new THREE.Vector3(), small = new THREE.Quaternion(), turn = new THREE.Euler(0, 0, 0, 'YXZ')
@@ -121,17 +136,22 @@ export function Deck() {
         const flying = flight.t < 1
         if (flying) {
           mixPose(from, goal, flight.t, now)
-          const door = spot || start
-          if (door && spot !== start) {
+          const room = spot || start
+          if (room && spot !== start) {
             // straight through the middle of the doorway
-            path.points[1] = way.set(...ROOMS[door - 1].way)
+            path.points[1] = way.set(...ROOMS[room - 1].way)
             path.updateArcLengths()
             path.getPointAt(flight.t, now.p)
             now.fov += 5 * Math.sin(Math.PI * flight.t)
           }
         } else {
           copyPose(goal, now)
-          last = spot
+          if (fade.from && fade.door && f.view === fade.view && spot) {
+            // the room I leave: a few steps towards its door while the lobby appears
+            setDoorPose(door, f.view)
+            now.p.lerp(door.p, fade.t * 0.62)
+            now.q.slerp(door.q, Math.min(1, fade.t * 1.3))
+          } else last = spot
         }
         // only what can be seen: from inside a room its own walls, from the lobby everything
         groups.current.forEach((g, i) => { if (g) g.visible = flying || spot === 0 || spot === i })
@@ -179,17 +199,22 @@ export function Deck() {
           d.material.uniforms.uGain.value = config.cosmos.gain * lerp(c.glow, c.glowAwake, z.awake) * f.reveal
           d.light.level = lerp(z.level, 1, 0.35) * f.reveal * 0.96
           d.light.on = z.awake
+          const e = exits[i - 1]
+          sync(e.material)
+          e.light.on += ((hover === 'lobby' && spot === i ? 1 : 0) - e.light.on) * ease(config.motion.wake)
+          e.light.level = show * 0.96
+          e.material.uniforms.uGain.value = config.cosmos.gain * lerp(c.glow * 2, c.glowAwake * 1.3, e.light.on) * show
         })
       },
     })
     return () => void places.delete('inside')
-  }, [zones, doors])
+  }, [zones, doors, exits])
 
   const navigate = useNavigate()
   const { point } = useStage.getState()
   type Hit = { stopPropagation: () => void }
-  /** A place to click: a doorway seen from the lobby, or a board in the news room. */
-  const hit = (from: number, what: string, path: string) => {
+  /** A place to click: a doorway seen from the lobby, the door back to it, or a board in the news room. */
+  const hit = (from: number, what: string, go: () => void) => {
     const here = () => {
       const s = useStage.getState()
       return s.place === 'inside' && s.settled && s.view.spot === from
@@ -197,7 +222,7 @@ export function Deck() {
     return {
       onPointerOver: (e: Hit) => { e.stopPropagation(); if (here()) point(what) },
       onPointerOut: () => point(null),
-      onClick: (e: Hit) => { e.stopPropagation(); if (here()) void navigate(path) },
+      onClick: (e: Hit) => { e.stopPropagation(); if (here()) go() },
     }
   }
 
@@ -220,13 +245,23 @@ export function Deck() {
                 <group key={j}>
                   <mesh geometry={d.shape} material={d.material} position={[glow.at[0], glow.at[1], glow.at[2]]} rotation-y={turn} renderOrder={5} raycast={() => null} />
                   <Signs signs={signsOf(j)} light={d.light} />
-                  <mesh visible={false} position={door.at} rotation-y={turn} {...hit(0, SPOTS[j].id, SPOTS[j].path)}><planeGeometry args={door.size} /></mesh>
+                  <mesh visible={false} position={door.at} rotation-y={turn} {...hit(0, SPOTS[j].id, () => void navigate(SPOTS[j].path))}><planeGeometry args={door.size} /></mesh>
                 </group>
               )
             })}
             {i === 2 && BOARDS.map(({ x, turn, text }, side) => (
-              <mesh key={text} visible={false} position={[x, BOARD.y + BOARD.h / 2, BOARD.z + 0.05]} rotation-y={turn} {...hit(2, side ? 'leaks' : 'official', side ? '/news/leaks' : '/news/official')}><planeGeometry args={[BOARD.w, BOARD.h]} /></mesh>
+              <mesh key={text} visible={false} position={[x, BOARD.y + BOARD.h / 2, BOARD.z + 0.05]} rotation-y={turn} {...hit(2, side ? 'leaks' : 'official', () => { void navigate(side ? '/news/leaks' : '/news/official'); scrollToPage() })}><planeGeometry args={[BOARD.w, BOARD.h]} /></mesh>
             ))}
+            {room && (
+              <>
+                <mesh geometry={exits[i - 1].shape} material={exits[i - 1].material} position={[room.exit.at[0], 0.012, room.exit.at[2]]} rotation-y={room.exit.turn} renderOrder={5} raycast={() => null} />
+                <Signs signs={exits[i - 1].sign} light={exits[i - 1].light} />
+                <group position={room.exit.at} rotation-y={room.exit.turn}>
+                  <mesh visible={false} position={[0, 1.6, 0.2]} {...hit(i, 'lobby', () => { takeDoor(); void navigate('/') })}><planeGeometry args={[2.3, 3.2]} /></mesh>
+                </group>
+              </>
+            )}
+            {i === 3 && <Terminals slots={TERMINALS} level={z.art} />}
             {i === 3 && <Pictures slots={SCREENS} pick="newest" level={z.art} />}
             {i === 4 && <Pictures slots={QUARTERS} pick="mine" level={z.art} />}
           </group>

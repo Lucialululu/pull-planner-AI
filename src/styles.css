@@ -33,7 +33,8 @@ body { margin: 0; }
 html:has(.app[data-place='ship']), html:has(.app[data-jumping='true']) { overflow: hidden; }
 html { scrollbar-color: #5c504a var(--ground); scrollbar-gutter: stable; }
 /* the picture is part of the page: it scrolls away, and the text below covers the rest of it */
-.app { position: relative; display: flow-root; --hero: calc(var(--nav) + max(240px, min(52vh, 62vw))); --room: min(100vh - 76px, 115vw); }
+/* the scene fills the window; only a window much taller than wide shows some of the page below it */
+.app { position: relative; display: flow-root; --hero: min(100vh, 115vw); }
 .app[data-flat='true'] { --hero: var(--nav); }
 .stage { position: absolute !important; inset: 0 0 auto; height: 100vh !important; }
 .app[data-pointing='true'] .stage { cursor: pointer; }
@@ -93,13 +94,20 @@ h1 {
   line-height: 0.94;
 }
 /* the names stand on the walls of the lobby; these links appear when the keyboard reaches them */
-.way { position: absolute; left: 50%; top: calc(var(--room) - 92px); padding: 0.7rem 1.4rem; transform: translateX(-50%); font-family: var(--display); font-weight: 750; font-stretch: 125%; letter-spacing: -0.02em; text-decoration: none; background: var(--ink); color: #000; opacity: 0; pointer-events: none; }
+.way { position: absolute; left: 50%; top: calc(var(--hero) - 150px); padding: 0.7rem 1.4rem; transform: translateX(-50%); font-family: var(--display); font-weight: 750; font-stretch: 125%; letter-spacing: -0.02em; text-decoration: none; background: var(--ink); color: #000; opacity: 0; pointer-events: none; }
 .way:focus-visible { opacity: 1; }
-.outside-view { position: absolute; right: var(--side); top: calc(var(--room) - 48px); }
+.outside-view { position: absolute; right: var(--side); top: calc(var(--hero) - 64px); }
+
+/* on the scene: the way down to the page */
+.down { position: absolute; z-index: 2; left: 50%; top: calc(var(--hero) - 72px); transform: translateX(-50%); animation: appear 0.4s 0.3s both; }
+.down button { font-family: var(--display); font-weight: 750; font-stretch: 125%; letter-spacing: -0.02em; white-space: nowrap; }
+@keyframes appear { from { opacity: 0; } }
+/* in a tall window the text already shows below the scene */
+@media (max-aspect-ratio: 3/4) { .down { display: none; } }
 
 /* below the lobby: the same four ways, with what is new in each */
-.under { position: relative; pointer-events: auto; margin-top: var(--room); padding: 0 var(--side) 80px; background: var(--ground); border-top: 1px solid var(--faint); transition: opacity 0.4s; }
-.app[data-flat='true'] .under { margin-top: var(--nav); padding-top: 3rem; }
+.under { position: relative; pointer-events: auto; margin-top: var(--hero); padding: 0 var(--side) 80px; background: var(--ground); border-top: 1px solid var(--faint); transition: opacity 0.4s; }
+.under { min-height: calc(100vh - var(--nav)); padding-top: 3rem; }
 .home[data-inside='false'] .under { opacity: 0; }
 .ways { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 clamp(20px, 3vw, 48px); }
 .ways a { display: block; height: 100%; padding: 24px 0 28px; text-decoration: none; }

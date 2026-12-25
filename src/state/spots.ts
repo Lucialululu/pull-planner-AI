@@ -10,6 +10,9 @@ export type SpotId = (typeof SPOTS)[number]['id']
 /** Where the camera stands: 0 is the lobby, 1 to 4 a room. */
 export const spotOf = (pathname: string) => SPOTS.findIndex((s) => s.path.split('/')[1] === pathname.split('/')[1].replace('update', 'news')) + 1
 
-/** The part of the window that shows the scene, in CSS pixels. The same numbers are in styles.css as --nav, --hero and --room. */
+/** The part of the window that shows the scene, in CSS pixels. The same numbers are in styles.css as --nav and --hero. */
 export const NAV = 60
-export const heroEnd = (page: boolean, w: number, h: number) => (page ? NAV + Math.max(240, Math.min(h * 0.52, w * 0.62)) : Math.min(h - 76, w * 1.15))
+/** It fills the window; only a window that is much taller than wide shows some of the page below it. */
+export const heroEnd = (w: number, h: number) => Math.min(h, w * 1.15)
+/** How far to scroll until the page has the whole window. */
+export const pageTop = () => heroEnd(window.innerWidth, window.innerHeight) - NAV

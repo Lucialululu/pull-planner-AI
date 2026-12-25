@@ -92,10 +92,10 @@ export const config = {
    * the view is composed for; narrower windows see a wider angle.
    */
   home: { x: 0.9, y: 4.8, z: 17.2, targetX: -0.1, targetY: 3.95, targetZ: -10, fov: 40, aspect: 1.85, near: 16, far: 50, drift: 0.6 },
-  upcoming: { x: -2.2, y: 2.3, z: -0.4, targetX: 0.5, targetY: 3.0, targetZ: -9.6, fov: 36, aspect: 1.9, near: 7, far: 24, drift: 0.35 },
-  news: { x: -0.5, y: 1.8, z: -0.3, targetX: -0.5, targetY: 1.72, targetZ: -8, fov: 30, aspect: 2.1, near: 5, far: 14, drift: 0.3 },
-  archive: { x: -1.4, y: 2.0, z: -0.4, targetX: -1.4, targetY: 1.93, targetZ: -9, fov: 33, aspect: 2.1, near: 5, far: 15, drift: 0.3 },
-  quarters: { x: -0.2, y: 1.75, z: 0.3, targetX: -0.2, targetY: 1.72, targetZ: -5.6, fov: 34, aspect: 2.1, near: 4, far: 12, drift: 0.25 },
+  upcoming: { x: -1.6, y: 2.0, z: -0.3, targetX: 1.3, targetY: 2.75, targetZ: -9.6, fov: 52, aspect: 1.85, near: 7, far: 24, drift: 0.35 },
+  news: { x: -0.5, y: 1.8, z: -0.3, targetX: -0.5, targetY: 1.78, targetZ: -9, fov: 47, aspect: 1.95, near: 5, far: 15, drift: 0.3 },
+  archive: { x: -1.3, y: 1.95, z: -0.4, targetX: -1.3, targetY: 2.0, targetZ: -9, fov: 47, aspect: 1.85, near: 5, far: 15, drift: 0.3 },
+  quarters: { x: 0.35, y: 1.75, z: 0.2, targetX: 0.35, targetY: 1.6, targetZ: -7, fov: 51, aspect: 1.95, near: 5, far: 13, drift: 0.25 },
   jump: {
     charge: 0.4, // seconds
     leave: 0.62, // the ship shoots away, part of the run
@@ -114,6 +114,7 @@ export const config = {
   },
   motion: {
     fly: 1.35, // seconds from the lobby through a doorway
+    door: 1, // seconds back to the lobby through the door of a room
     driftX: 0.55, // camera movement with the mouse
     driftY: 0.28,
     damping: 2.6, // higher follows faster

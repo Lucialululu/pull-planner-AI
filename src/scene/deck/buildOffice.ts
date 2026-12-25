@@ -1,40 +1,34 @@
 import * as THREE from 'three'
 import { Sketch } from '../lines/Sketch'
-import { joints, outline, outlineAt, panel, plate, strip, wall, type Slot } from './parts'
+import { exitDoor, exitShape, joints, outline, outlineAt, panel, plate, strip, wall, type Slot } from './parts'
+import { ROOMS } from './rooms'
 
-const X0 = -8, X1 = 5.2, Z = -9.4, H = 4.22, IN = -0.52, MID = -1.4
+const X0 = -8, X1 = 5.2, Z = -9.4, H = 4.22, IN = -0.52
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
-/** The wall of screens, as columns from left to right: how wide, and the heights from top to bottom. */
-const GAP = 0.12, LOW = 1.48, HIGH = 3.86
-const COLUMNS: [number, number[]][] = [[1.12, [1]], [1.9, [0.56, 0.44]], [2.6, [1]], [1.34, [0.44, 0.56]], [1.12, [1]]]
-const mosaic = (): Slot[] => {
-  const out: Slot[] = []
-  let x = MID - (COLUMNS.reduce((n, [w]) => n + w, 0) + GAP * (COLUMNS.length - 1)) / 2
-  for (const [w, parts] of COLUMNS) {
-    let y = HIGH
-    for (const k of parts) {
-      const h = (HIGH - LOW - GAP * (parts.length - 1)) * k
-      out.push({ x: x + w / 2, y: y - h, z: Z + 0.5, turn: 0, w, h, cut: 0.1 })
-      y -= h + GAP
-    }
-    x += w + GAP
-  }
-  return out
-}
-/** Desks with their screens: place, turn, and for each screen its place on the desk, its size and whether it shows a picture. */
-const DESKS: { at: [number, number]; turn: number; w: number; screens: { x: number; w: number; h: number; turn: number; art: boolean }[] }[] = [
-  { at: [MID, -5.3], turn: 0, w: 3.5, screens: [{ x: -1.14, w: 0.86, h: 0.46, turn: 0.2, art: false }, { x: -0.36, w: 0.5, h: 0.54, turn: 0, art: true }, { x: 0.36, w: 0.72, h: 0.46, turn: 0, art: false }, { x: 1.18, w: 0.72, h: 0.54, turn: -0.2, art: true }] },
-  { at: [-4.75, -4.9], turn: 0.3, w: 2.5, screens: [{ x: -0.62, w: 0.98, h: 0.62, turn: 0.12, art: true }, { x: 0.52, w: 0.86, h: 0.5, turn: -0.1, art: false }] },
-  { at: [1.95, -4.9], turn: -0.3, w: 2.5, screens: [{ x: -0.62, w: 0.6, h: 0.62, turn: 0.1, art: true }, { x: 0.42, w: 1.02, h: 0.56, turn: -0.12, art: true }] },
+/** All screens have the same size. What each one shows: a character, code, a graph, or nothing because it is off. */
+export type Monitor = Slot & { shows: 'art' | 'code' | 'graph' | 'off' }
+const WIDE = 1.12, TALL = 0.68, GAP = 0.08, LOW = 1.66, WALL_X = -2.35
+const WALL_SHOWS: Monitor['shows'][][] = [
+  ['art', 'code', 'art', 'off', 'art'],
+  ['code', 'art', 'graph', 'art', 'code'],
+  ['off', 'art', 'code', 'art', 'art'],
+]
+const onWall: Monitor[] = WALL_SHOWS.flatMap((row, j) => row.map((shows, i) => ({ shows, x: WALL_X + (i - 2) * (WIDE + GAP), y: LOW + (2 - j) * (TALL + GAP), z: Z + 0.42, turn: 0, w: WIDE, h: TALL, cut: 0.08 })))
+
+/** Desks with two screens each: place, turn, width. */
+const DESKS: { at: [number, number]; turn: number; w: number; shows: Monitor['shows'][] }[] = [
+  { at: [-4.35, -4.9], turn: 0.2, w: 2.75, shows: ['code', 'art'] },
+  { at: [-1.35, -5.2], turn: 0, w: 2.75, shows: ['graph', 'code'] },
 ]
 const TOP = 0.74
-const onDesk = DESKS.flatMap((d) => d.screens.map((q) => {
-  const c = Math.cos(d.turn), n = Math.sin(d.turn), z = -0.16 + Math.abs(q.x) * 0.12
-  return { art: q.art, slot: { x: d.at[0] + q.x * c + z * n, y: TOP + 0.32, z: d.at[1] - q.x * n + z * c, turn: d.turn + q.turn, w: q.w, h: q.h, cut: 0.06 } as Slot }
+const onDesk: Monitor[] = DESKS.flatMap((d) => d.shows.map((shows, i) => {
+  const x = i ? 0.62 : -0.62, z = -0.1, c = Math.cos(d.turn), n = Math.sin(d.turn)
+  return { shows, x: d.at[0] + x * c + z * n, y: TOP + 0.2, z: d.at[1] - x * n + z * c, turn: d.turn + (i ? -0.12 : 0.12), w: WIDE, h: TALL, cut: 0.08 }
 }))
-/** Every screen that shows a character, the large one in the middle first. */
-export const SCREENS: Slot[] = (() => { const m = mosaic(); return [m[3], m[0], m[6], m[1], m[5], m[2], m[4], ...onDesk.filter((q) => q.art).map((q) => q.slot)] })()
+const MONITORS = [...onWall, ...onDesk]
+export const SCREENS: Slot[] = MONITORS.filter((m) => m.shows === 'art')
+export const TERMINALS = MONITORS.filter((m) => m.shows === 'code' || m.shows === 'off')
 
 const noise = (n: number) => { const v = Math.sin(n * 91.7) * 4375.5; return v - Math.floor(v) }
 
@@ -47,30 +41,35 @@ function screen(s: Sketch, o: Slot, inside: () => void) {
 }
 const emblem = (s: Sketch, o: Slot) => s.at([0, o.h / 2, 0.006], () => s.ring(Math.min(o.w, o.h) * 0.24, 0, 'hair', 0, Math.PI * 2, 48), [Math.PI / 2, 0, 0])
 
-/** What a screen shows that has no picture: a few lines of text and a curve. */
-function readout(s: Sketch, o: Slot, seed: number) {
+/** A graph: two curves over a base line. */
+function graph(s: Sketch, o: Slot, seed: number) {
   outlineAt(s, outline(o.w, o.h, o.cut, 0.05), 0.006, 'detail')
-  const x = -o.w / 2 + 0.12, w = o.w - 0.24
-  for (let i = 0; i < 3; i++) s.line([[x, o.h - 0.14 - i * 0.07, 0.008], [x + w * (0.25 + noise(seed + i) * 0.3), o.h - 0.14 - i * 0.07, 0.008]], 'hair')
-  s.line(Array.from({ length: 22 }, (_, i) => V(x + (w * i) / 21, 0.13 + (0.06 + 0.13 * noise(seed + Math.floor(i / 3))) * (1 + Math.sin(i * 0.9 + seed)) * 0.6, 0.008)), 'detail')
-  s.sheet((u, v) => V(x + w * (0.72 + u * 0.28), o.h - 0.29 + v * 0.17, 0.008), 1, 1, 'ember')
+  const x = -o.w / 2 + 0.14, w = o.w - 0.28, base = 0.15
+  for (let i = 0; i < 4; i++) s.line([[x, base + i * 0.12, 0.008], [x + w, base + i * 0.12, 0.008]], 'hair')
+  const curve = (k: number, high: number) => Array.from({ length: 25 }, (_, i) => V(x + (w * i) / 24, base + 0.03 + high * (0.35 + 0.4 * noise(seed + k) * Math.sin(i * 0.42 + k * 2) + (0.5 * i) / 24), 0.009))
+  s.line(curve(1, 0.36), 'contour')
+  s.line(curve(2, 0.17), 'detail')
 }
 
-/** The office: a wall of screens, two desks full of them, and racks that hum along the sides. */
+/** The office: a wall of equal screens, two desks, racks along the sides and the door back to the lobby. */
 export function buildOffice() {
   const s = new Sketch()
   plate(s, X0, X1, Z, 0, 0)
   joints(s, X0, X1, Z, 0, 1.6)
   plate(s, X0, X1, Z, 0, H)
+  const door = ROOMS[2].exit.at[0]
   s.at([0, 0, Z], () => {
-    wall(s, X0, X1, H)
-    strip(s, [X0 + 1.2, 0.16, 0.01], [X1 - 1.2, 0.16, 0.01], [0, 0.045, 0])
+    wall(s, X0, X1, H, { door: exitShape(door) })
+    s.at([door, 0, 0], () => exitDoor(s))
+    strip(s, [X0 + 1.2, 0.16, 0.01], [door - 1.25, 0.16, 0.01], [0, 0.045, 0])
   })
-  // the frame that carries the large screens, and its cables
-  for (const x of [-4.9, -2.9, 0.1, 2.1]) s.at([x, 2.1, Z + 0.3], () => s.box(0.1, 4.2, 0.12, { weight: 'edge' }))
-  for (const y of [1.9, 3.5]) s.at([MID, y, Z + 0.38], () => s.box(8.2, 0.08, 0.06, { weight: 'edge' }))
-  for (const [a, b] of [[-3.7, -3.2], [-2.2, -2.5], [0.4, 0.9]]) s.line(Array.from({ length: 13 }, (_, i) => { const t = i / 12; return V(a + (b - a) * t * t, 1.5 * (1 - t) ** 1.6 + 0.01, Z + 0.4 + 0.5 * t * t) }), 'hair')
-  for (const o of mosaic()) screen(s, o, () => emblem(s, o))
+  // the rails that carry the screens on the wall
+  const half = 2.5 * WIDE + 2 * GAP
+  for (const x of [-1.8, 0, 1.8]) s.at([WALL_X + x, H / 2, Z + 0.2], () => s.box(0.1, H - 0.02, 0.12, { weight: 'edge' }))
+  for (const j of [0, 1, 2]) s.at([WALL_X, LOW + j * (TALL + GAP) + TALL / 2, Z + 0.3], () => s.box(half * 2 - 0.3, 0.07, 0.06, { weight: 'edge' }))
+  MONITORS.forEach((o, i) => screen(s, o, () => (o.shows === 'art' ? emblem(s, o) : o.shows === 'graph' ? graph(s, o, i * 3.7) : undefined)))
+  // light in the floor that leads to the door
+  for (const k of [-0.95, 0.95]) strip(s, [door + k - 0.02, 0.006, Z + 0.4], [door + k * 1.25 - 0.02, 0.006, -1.2], [0.04, 0, 0])
 
   DESKS.forEach((d, k) => s.at([d.at[0], 0, d.at[1]], () => {
     const w = d.w / 2
@@ -81,15 +80,12 @@ export function buildOffice() {
     s.at([0, 0.46, -0.24], () => s.box(d.w - 1.2, 0.44, 0.04, { weight: 'edge' }))
     strip(s, [-w + 0.75, TOP - 0.13, -0.21], [w - 0.75, TOP - 0.13, -0.21], [0, 0.035, 0])
     // a keyboard
-    s.at([k === 1 ? 0.1 : -0.1, TOP + 0.015, 0.24], () => s.box(0.56, 0.03, 0.18, { weight: 'edge' }))
+    s.at([k ? -0.1 : 0.1, TOP + 0.015, 0.24], () => s.box(0.56, 0.03, 0.18, { weight: 'edge' }))
   }, [0, d.turn, 0]))
-  onDesk.forEach(({ slot, art }, i) => {
-    s.at([slot.x, TOP, slot.z], () => {
-      s.at([0, 0.012, -0.1], () => s.box(0.3, 0.024, 0.22, { weight: 'edge' }))
-      s.at([0, 0.24, -0.13], () => s.box(0.06, 0.46, 0.05, { weight: 'edge' }))
-    }, [0, slot.turn, 0])
-    screen(s, slot, () => (art ? emblem(s, slot) : readout(s, slot, i * 3.7)))
-  })
+  for (const o of onDesk) s.at([o.x, TOP, o.z], () => {
+    s.at([0, 0.012, -0.1], () => s.box(0.34, 0.024, 0.24, { weight: 'edge' }))
+    s.at([0, 0.18, -0.13], () => s.box(0.07, 0.36, 0.05, { weight: 'edge' }))
+  }, [0, o.turn, 0])
 
   // racks along both sides
   for (const [x, turn] of [[X0, Math.PI / 2], [X1, -Math.PI / 2]] as const) s.at([x, 0, (Z + IN) / 2], () => {
@@ -103,7 +99,7 @@ export function buildOffice() {
     })
   }, [0, turn, 0])
   // long lights in the ceiling, running back into the room
-  for (const x of [-4.6, MID, 1.8]) {
+  for (const x of [-4.9, -1.6, 1.7]) {
     s.at([x, H - 0.06, Z / 2], () => s.box(0.34, 0.12, -Z - 1.4, { weight: 'edge' }))
     s.pane('ember', new THREE.PlaneGeometry(0.1, -Z - 1.7).rotateX(Math.PI / 2).translate(x, H - 0.125, Z / 2))
   }
