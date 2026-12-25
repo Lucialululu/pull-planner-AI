@@ -1,0 +1,110 @@
+import { useLayoutEffect, useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { study, useStage } from '../../state/stage'
+import { still } from '../../state/input'
+import { makeCosmosMaterial, syncCosmosMaterial } from '../cosmos/cosmosMaterial'
+import { blackFill, makeLineMaterial, syncLineMaterial } from '../lines/lineMaterial'
+import { places } from '../place'
+import { config } from '../scene.config'
+import { buildShip, ENGINE } from './buildShip'
+
+/** Where the leader line of the Board button meets the ship, in window pixels. */
+export const port = { x: 0, y: 0, moved: () => {} }
+const PORT = new THREE.Vector3(2.57, 1.48, 0)
+
+const PLUME = 2.6
+
+export function Ship() {
+  const group = useRef<THREE.Group>(null!)
+  const body = useRef<THREE.Group>(null!)
+  const { built, lines, sky, windows, engines, plume, plumeShape } = useMemo(() => {
+    const built = buildShip()
+    if (import.meta.env.DEV) console.info(`ship: ${built.segments} line segments`)
+    return {
+      built,
+      lines: makeLineMaterial(),
+      sky: makeCosmosMaterial('sky', [0, config.ship.hazeSize, 0]),
+      windows: makeCosmosMaterial('glow', [0.42, 1, 0]),
+      engines: makeCosmosMaterial('glow', [1.6, 1, 0]),
+      plume: makeCosmosMaterial('glow', [0.7, PLUME, 2]),
+      plumeShape: new THREE.CylinderGeometry(0.46, 0.16, PLUME, 40, 24, true).translate(0, -PLUME / 2, 0),
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    lines.uniforms.uRevealY.value.set(-6, 6.5)
+    const at = new THREE.Vector3()
+    places.set('ship', {
+      group: group.current,
+      prepare(camera, f) {
+        const c = config.ship
+        camera.fov = c.fov
+        // on narrow windows the camera steps back so the whole ship stays in view
+        const aspect = f.size.x / f.size.y
+        const back = Math.max(1, 0.86 / aspect)
+        camera.position.set(c.cameraX + f.mx * config.motion.driftX, c.cameraY + f.my * config.motion.driftY, c.cameraZ * back)
+        camera.lookAt(0, c.targetY, 0)
+
+        const t = still.matches ? 0 : f.time
+        const b = body.current
+        if (study !== null) b.rotation.set(0, THREE.MathUtils.degToRad(study), 0)
+        else {
+          b.position.set(c.offsetX, Math.sin(t * 0.42) * c.bob, 0)
+          b.rotation.set(-f.my * c.lean * 0.6, c.yaw + Math.sin(t * c.swingSpeed) * c.swing + f.mx * c.lean, -c.roll + Math.sin(t * 0.31) * 0.015 - f.mx * c.lean * 0.25, 'ZYX')
+        }
+
+        syncLineMaterial(lines, c.near * back, c.far * back, c.lift, f)
+        lines.uniforms.uReveal.value = f.reveal
+        lines.uniforms.uGain.value = 1 + c.boost * f.awake
+        for (const m of [sky, windows, engines, plume]) {
+          syncCosmosMaterial(m, f.dpr)
+          m.uniforms.uTime.value = t * config.cosmos.drift * 3
+        }
+        const show = f.reveal * f.reveal
+        sky.uniforms.uAspect.value = aspect
+        sky.uniforms.uFade.value.y = c.hazeSize * Math.min(1, aspect * 0.85)
+        sky.uniforms.uHaze.value = study === null ? c.haze * show : 0
+        sky.uniforms.uGain.value = config.cosmos.gain
+        if (study !== null) sky.uniforms.uStars.value = 0
+        windows.uniforms.uGain.value = THREE.MathUtils.lerp(c.windows, c.windowsAwake, f.awake) * show
+        engines.uniforms.uGain.value = THREE.MathUtils.lerp(c.engines, c.enginesAwake, f.awake) * show
+        plume.uniforms.uGain.value = THREE.MathUtils.lerp(c.engines * 0.25, c.enginesAwake * 0.6, f.awake) * show
+
+        camera.updateProjectionMatrix()
+        camera.updateMatrixWorld()
+        b.updateWorldMatrix(true, false)
+        at.copy(PORT).applyMatrix4(b.matrixWorld).project(camera)
+        port.x = ((at.x + 1) / 2) * (f.size.x / f.dpr)
+        port.y = ((1 - at.y) / 2) * (f.size.y / f.dpr)
+        port.moved()
+      },
+    })
+    return () => void places.delete('ship')
+  }, [lines, sky, windows, engines, plume])
+
+  const { go, point } = useStage.getState()
+  const here = () => useStage.getState().place === 'ship'
+  return (
+    <group ref={group}>
+      <mesh material={sky} frustumCulled={false} renderOrder={-10}>
+        <planeGeometry args={[2, 2]} />
+      </mesh>
+      <group ref={body}>
+        <mesh geometry={built.fill} material={blackFill} frustumCulled={false} />
+        <mesh geometry={built.panes.windows} material={windows} />
+        <mesh geometry={built.panes.engines} material={engines} />
+        <mesh geometry={plumeShape} material={plume} position={ENGINE} renderOrder={5} />
+        <mesh geometry={built.lines} material={lines} frustumCulled={false} renderOrder={10} raycast={() => null} />
+        {/* what the mouse can hit: simple shapes, never drawn */}
+        <group
+          onPointerOver={(e) => { e.stopPropagation(); if (here()) point(true) }}
+          onPointerOut={() => here() && point(false)}
+          onClick={() => here() && go('observatory')}
+        >
+          <mesh visible={false} position={[0.55, -0.2, 0]}><cylinderGeometry args={[2.1, 1.5, 8.6, 12]} /></mesh>
+          <mesh visible={false} position={[1.05, 0, 0]} rotation={[0, 0, 1.1]} scale={[1, 1.35, 1]}><torusGeometry args={[3.9, 0.85, 6, 24, 3.2]} /></mesh>
+        </group>
+      </group>
+    </group>
+  )
+}

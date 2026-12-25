@@ -1,0 +1,35 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+
+# Never in the repository: game art, my account data, secrets
+/reference/
+/data/
+/art/
+/public/art/
+/exports/
+backups/
+*.bak
+*.db
+*.db-*
+*.sqlite*
+hsr-export*.json
+.env
+.env.*
+!.env.example
+
+# Screenshots and test output (may show my account or game art)
+/screenshots/
+/test-results/
+/playwright-report/
+
+# OS / editor
+.DS_Store
+*.log
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.claude/settings.local.json
+.taste-skill/
