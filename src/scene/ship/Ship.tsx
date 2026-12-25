@@ -1,8 +1,9 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { study, useStage } from '../../state/stage'
+import { board, jump, study, useStage } from '../../state/stage'
 import { still } from '../../state/input'
 import { makeCosmosMaterial, syncCosmosMaterial } from '../cosmos/cosmosMaterial'
+import { jumpFov } from '../jump/Tunnel'
 import { blackFill, makeLineMaterial, syncLineMaterial } from '../lines/lineMaterial'
 import { places } from '../place'
 import { config } from '../scene.config'
@@ -37,6 +38,9 @@ export function Ship() {
   useLayoutEffect(() => {
     lines.uniforms.uRevealY.value.set(-6, 6.5)
     const at = new THREE.Vector3()
+    const turn = new THREE.Quaternion()
+    // seen from behind and a little above, nose away from us
+    const away = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.16, Math.PI, 0, 'YXZ'))
     places.set('ship', {
       group: group.current,
       prepare(camera, f) {
@@ -57,24 +61,44 @@ export function Ship() {
           b.rotation.set(c.pitch - f.my * c.lean * 0.6, c.yaw + Math.sin(t * c.swingSpeed) * c.swing + f.mx * c.lean, c.roll + Math.sin(t * 0.31) * 0.03 - f.mx * c.lean * 0.6)
         }
 
-        syncLineMaterial(lines, c.near * back, c.far * back, c.lift, f)
+        // the jump: the camera pulls back, the ship turns its nose away and shoots off
+        const { charge, leave } = jump.mode ? jump : { charge: 0, leave: 0 }
+        let gone = 0
+        if (charge > 0) {
+          camera.fov = jumpFov()
+          camera.position.z += config.jump.pull * charge
+          camera.position.lerp(at.set(0, 0, camera.position.z), leave)
+          camera.lookAt(0, 0, 0)
+          b.quaternion.slerp(turn.copy(away), THREE.MathUtils.smootherstep(charge * 0.35 + leave * 1.1, 0, 1))
+          gone = Math.pow(leave, 3.2) * 330
+          b.position.multiplyScalar(1 - leave)
+          b.position.z -= gone
+          camera.far = 420
+        }
+        const awake = Math.max(f.awake, charge)
+
+        syncLineMaterial(lines, c.near * back + gone, c.far * back + gone, c.lift, f)
         lines.uniforms.uReveal.value = f.reveal
-        lines.uniforms.uGain.value = 1 + c.boost * f.awake
+        lines.uniforms.uGain.value = (1 + c.boost * awake) * (1 - THREE.MathUtils.smoothstep(leave, 0.86, 1))
         for (const m of [sky, windows, dome, ember, engines, plume]) {
           syncCosmosMaterial(m, f.dpr)
           m.uniforms.uTime.value = t * config.cosmos.drift * 3
         }
-        const show = f.reveal * f.reveal
+        const show = f.reveal * f.reveal * (1 - THREE.MathUtils.smoothstep(leave, 0.8, 1))
         sky.uniforms.uAspect.value = aspect
         sky.uniforms.uFade.value.y = c.hazeSize * Math.min(1, aspect * 0.85)
-        sky.uniforms.uHaze.value = study === null ? c.haze * show : 0
+        sky.uniforms.uHaze.value = study === null ? c.haze * f.reveal * f.reveal * (1 - leave) : 0
+        // stars tremble while the ship charges, then give way to the ones that stretch
+        const shake = config.jump.shake * charge * (1 - leave)
+        sky.uniforms.uShake.value.set(Math.sin(f.time * 61) * shake, Math.cos(f.time * 53) * shake)
+        sky.uniforms.uStars.value *= 1 - THREE.MathUtils.smoothstep(leave, 0, 0.45)
         sky.uniforms.uGain.value = config.cosmos.gain
         if (study !== null) sky.uniforms.uStars.value = 0
-        windows.uniforms.uGain.value = THREE.MathUtils.lerp(c.windows, c.windowsAwake, f.awake) * show
-        dome.uniforms.uGain.value = THREE.MathUtils.lerp(c.dome, c.domeAwake, f.awake) * show
-        ember.uniforms.uGain.value = THREE.MathUtils.lerp(c.ember, c.emberAwake, f.awake) * show
-        engines.uniforms.uGain.value = THREE.MathUtils.lerp(c.engines, c.enginesAwake, f.awake) * show
-        plume.uniforms.uGain.value = THREE.MathUtils.lerp(c.engines * 0.25, c.enginesAwake * 0.6, f.awake) * show
+        windows.uniforms.uGain.value = THREE.MathUtils.lerp(c.windows, c.windowsAwake, awake) * show
+        dome.uniforms.uGain.value = THREE.MathUtils.lerp(c.dome, c.domeAwake, awake) * show
+        ember.uniforms.uGain.value = THREE.MathUtils.lerp(c.ember, c.emberAwake, awake) * show
+        engines.uniforms.uGain.value = THREE.MathUtils.lerp(c.engines, c.enginesAwake, awake) * show
+        plume.uniforms.uGain.value = THREE.MathUtils.lerp(c.engines * 0.25, c.enginesAwake * 0.6, awake) * show
 
         camera.updateProjectionMatrix()
         camera.updateMatrixWorld()
@@ -88,8 +112,8 @@ export function Ship() {
     return () => void places.delete('ship')
   }, [lines, sky, windows, dome, ember, engines, plume])
 
-  const { go, point } = useStage.getState()
-  const here = () => useStage.getState().place === 'ship'
+  const { point } = useStage.getState()
+  const here = () => useStage.getState().place === 'ship' && !jump.mode
   return (
     <group ref={group}>
       <mesh material={sky} frustumCulled={false} renderOrder={-10}>
@@ -108,9 +132,9 @@ export function Ship() {
           <mesh geometry={built.lines} material={lines} frustumCulled={false} renderOrder={10} raycast={() => null} />
           {/* what the mouse can hit: simple shapes, never drawn */}
           <group
-            onPointerOver={(e) => { e.stopPropagation(); if (here()) point(true) }}
-            onPointerOut={() => here() && point(false)}
-            onClick={() => here() && go('observatory')}
+            onPointerOver={(e) => { e.stopPropagation(); if (here()) point('ship') }}
+            onPointerOut={() => here() && point(null)}
+            onClick={() => here() && board()}
           >
             <mesh visible={false} position={[0, 0.1, 1.6]}><boxGeometry args={[1.6, 1.2, 12.8]} /></mesh>
             <mesh visible={false} position={[0, 0.1, -0.9]}><boxGeometry args={[9.4, 1.3, 4.6]} /></mesh>

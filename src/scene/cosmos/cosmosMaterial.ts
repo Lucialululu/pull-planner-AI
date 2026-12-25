@@ -34,15 +34,10 @@ void main() {
 }
 `
 
-const fragmentShader = /* glsl */ `
+/** The colours and the soft noise, shared with the tunnel. */
+export const cosmosGlsl = /* glsl */ `
 uniform vec3 uDeep, uBody, uCool, uAccent;
-uniform float uTime, uGain, uScale, uWarp, uContrast, uAccentAmount, uGrain, uGrainSize, uStars, uAspect, uHaze;
-uniform vec2 uCenter;
-uniform vec3 uFade; // glow only: centre height or radius fade, see below
-varying vec3 vWorld;
-varying vec3 vLocal;
-varying vec2 vScreen;
-varying float vFacing;
+uniform float uTime, uGain, uScale, uWarp, uContrast, uAccentAmount, uGrain, uGrainSize, uStars;
 
 float hash13(vec3 p) {
   p = fract(p * 0.1031);
@@ -77,6 +72,17 @@ vec3 cosmos(vec3 p) {
   c = mix(c, uAccent, uAccentAmount * smoothstep(0.42, 0.95, a) * smoothstep(0.55, 0.05, b));
   return c;
 }
+`
+
+const fragmentShader = /* glsl */ `
+${cosmosGlsl}
+uniform float uAspect, uHaze;
+uniform vec2 uCenter, uShake;
+uniform vec3 uFade; // glow only: centre height or radius fade, see below
+varying vec3 vWorld;
+varying vec3 vLocal;
+varying vec2 vScreen;
+varying float vFacing;
 
 float stars(vec3 d) {
   float s = 0.0;
@@ -103,7 +109,7 @@ void main() {
   #if defined(SKY) || defined(GLASS)
     vec3 d = normalize(vWorld - cameraPosition);
     vec3 c = cosmos(d * 2.2);
-    light = vec3(stars(d) * uStars);
+    light = vec3(stars(normalize(d + vec3(uShake, 0.0))) * uStars);
   #else
     vec3 c;
     if (uFade.z < -0.5) {
@@ -131,6 +137,22 @@ void main() {
 }
 `
 
+export const cosmosUniforms = () => ({
+  uDeep: { value: new THREE.Color() },
+  uBody: { value: new THREE.Color() },
+  uCool: { value: new THREE.Color() },
+  uAccent: { value: new THREE.Color() },
+  uTime: { value: 0 },
+  uGain: { value: 1 },
+  uScale: { value: 1 },
+  uWarp: { value: 1 },
+  uContrast: { value: 1 },
+  uAccentAmount: { value: 0 },
+  uGrain: { value: 0 },
+  uGrainSize: { value: 1 },
+  uStars: { value: 0 },
+})
+
 export function makeCosmosMaterial(mode: CosmosMode, fade: [number, number, number] = [0.5, 1, 0]) {
   const glow = mode === 'glow' && fade[2] > 0
   return new THREE.ShaderMaterial({
@@ -143,19 +165,8 @@ export function makeCosmosMaterial(mode: CosmosMode, fade: [number, number, numb
     transparent: glow,
     blending: glow ? THREE.AdditiveBlending : THREE.NoBlending,
     uniforms: {
-      uDeep: { value: new THREE.Color() },
-      uBody: { value: new THREE.Color() },
-      uCool: { value: new THREE.Color() },
-      uAccent: { value: new THREE.Color() },
-      uTime: { value: 0 },
-      uGain: { value: 1 },
-      uScale: { value: 1 },
-      uWarp: { value: 1 },
-      uContrast: { value: 1 },
-      uAccentAmount: { value: 0 },
-      uGrain: { value: 0 },
-      uGrainSize: { value: 1 },
-      uStars: { value: 0 },
+      ...cosmosUniforms(),
+      uShake: { value: new THREE.Vector2() },
       uAspect: { value: 1 },
       uCenter: { value: new THREE.Vector2() },
       uHaze: { value: 1 },

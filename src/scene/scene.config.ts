@@ -70,28 +70,53 @@ export const config = {
     enginesAwake: 2.4,
     boost: 0.26, // extra line brightness when pointed at
   },
-  observatory: {
-    near: 13,
-    far: 27,
+  /** the rooms, seen one at a time; positions are relative to the middle of a room */
+  inside: {
+    near: 14,
+    far: 28,
     lift: 0.035,
     fov: 34,
     cameraX: -0.9,
     cameraY: 2.9,
-    cameraZ: 16.9,
+    cameraZ: 18.1,
     targetX: 0,
     targetY: 3.25,
     targetZ: -1,
+    others: 0.42, // brightness of the rooms beside the one I am in
     glass: 0.85,
     glassAwake: 1.2,
+    gate: 1.5, // the gates are smaller than the window, so they shine more
     ember: 0.7, // light strips
     emberAwake: 1.15,
     floor: 0.3, // cosmos on the floor
     floorAwake: 0.8,
     boost: 0.26,
+    dim: 0.5, // pictures of characters I do not own
+    follow: 7, // how fast the camera follows the scrolling
   },
+  /** the first stop: all four rooms at once; positions along the ship */
+  overview: { fov: 42, x: 3, y: 7, z: 38.5, targetX: 14.1, targetY: 1.6, targetZ: -1, near: 30, far: 84, haze: 0.5, hazeSize: 0.62, hazeX: 0.25, hazeY: -0.3 },
   /** the faint sky behind page headings */
   page: { x: 0.62, y: 1.05, size: 0.56, gain: 0.7, haze: 0.6, turn: -0.5 },
+  jump: {
+    charge: 0.4, // seconds
+    leave: 0.62, // the ship shoots away, part of the run
+    run: 1.4,
+    arrive: 0.7,
+    pull: 2.2, // how far the camera pulls back while charging
+    shake: 0.0011,
+    speed: 62, // units per second at full speed
+    streak: 13, // length of a star at full speed
+    fov: 92,
+    radius: 3.2,
+    rings: 5, // distance between two rings
+    ringTone: 0.8,
+    glow: 1.3, // cosmos on the walls
+    bend: 7,
+  },
   motion: {
+    enter: 0.95, // seconds to fly from a room into its page
+    leave: 0.85, // and back
     driftX: 0.55, // camera movement with the mouse
     driftY: 0.28,
     damping: 2.6, // higher follows faster

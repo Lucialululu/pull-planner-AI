@@ -40,24 +40,26 @@ if (want('ship')) {
   await shot(p, 'ship-awake')
   await p.close()
 }
-if (want('room')) {
-  const p = await open('?place=observatory')
-  await shot(p, 'observatory')
-  await p.mouse.move(900, 380)
-  await p.waitForTimeout(1500)
-  await shot(p, 'observatory-awake')
+const stops = ['overview', 'observatory', 'news', 'archive', 'quarters']
+for (const [i, name] of stops.entries()) if (want('rooms') || want(name)) {
+  const p = await open(`?stop=${i}`)
+  await shot(p, name)
   await p.close()
 }
-if (want('fade')) {
+// the jump, stopped at a few moments (seconds after the click)
+if (want('jump')) {
   const p = await open('')
   await p.getByRole('button', { name: 'Board' }).click()
-  await p.waitForTimeout(330)
-  await shot(p, 'crossfade')
+  const start = Date.now()
+  for (const t of [0.3, 0.7, 0.95, 1.2, 1.6, 1.95, 2.15, 2.35, 3.4]) {
+    await p.waitForTimeout(Math.max(0, t * 1000 - (Date.now() - start)))
+    await shot(p, `jump-${t}`)
+  }
   await p.close()
 }
-if (want('small')) for (const q of ['', '?place=observatory']) {
+if (want('small')) for (const [q, n] of [['', 'ship'], ['?stop=0', 'overview'], ['?stop=3', 'archive']]) {
   const p = await open(q, { width: 430, height: 860 })
-  await shot(p, `small-${q ? 'observatory' : 'ship'}`)
+  await shot(p, `small-${n}`)
   await p.close()
 }
 for (const [name, path, viewport] of [

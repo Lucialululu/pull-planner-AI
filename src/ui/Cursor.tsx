@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { still } from '../state/input'
+import { useStage } from '../state/stage'
 
 /**
  * A small ring that follows the mouse and opens to show a word over anything
@@ -37,13 +38,16 @@ export function Cursor() {
       if (!id) { last = performance.now(); id = requestAnimationFrame(step) }
     }
     const gone = () => { shown = false; el.dataset.shown = 'false' }
-    // the word can change under a resting mouse, for example from Add to Remove
-    const click = (e: MouseEvent) => setTimeout(() => shown && read(e.target), 0)
+    // the word can change under a resting mouse: from Add to Remove, or because the scene moved on
+    const again = () => setTimeout(() => shown && read(document.elementFromPoint(tx, ty)), 0)
+    const click = again
+    const stop = useStage.subscribe(again)
     window.addEventListener('pointermove', move)
     window.addEventListener('click', click)
     document.documentElement.addEventListener('pointerleave', gone)
     return () => {
       cancelAnimationFrame(id)
+      stop()
       window.removeEventListener('pointermove', move)
       window.removeEventListener('click', click)
       document.documentElement.removeEventListener('pointerleave', gone)

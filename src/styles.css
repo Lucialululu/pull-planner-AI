@@ -16,11 +16,14 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-html:has(.home) { overflow: hidden; }
+/* home is one screen per stop; each stop holds the scroll until I move on */
+html:has(.home) { scrollbar-width: none; scroll-snap-type: y mandatory; overscroll-behavior: none; }
+html:has(.home[data-place='ship']), html:has(.home[data-jumping='true']) { overflow: hidden; }
+.stops > div { height: 100vh; scroll-snap-align: start; scroll-snap-stop: always; }
 html:has(.page) { scrollbar-color: #55525c #000; }
 .app[data-pointing='true'] .stage { cursor: pointer; }
 .stage { position: fixed !important; inset: 0; height: 100vh !important; }
-.home { position: fixed; inset: 0; pointer-events: none; }
+.home { pointer-events: none; }
 a { color: inherit; text-underline-offset: 0.25em; text-decoration-thickness: 1px; }
 code { padding: 0.1em 0.4em; border: 1px solid var(--faint); font-size: 0.9em; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
@@ -46,13 +49,14 @@ code { padding: 0.1em 0.4em; border: 1px solid var(--faint); font-size: 0.9em; }
 .nav a[aria-current='page'], .nav a.active { color: var(--ink); background-size: 100% 1px; }
 
 .layer {
-  position: absolute;
+  position: fixed;
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.45s ease;
+  transition: opacity 0.25s ease;
 }
-.layer[data-shown='true'] { opacity: 1; transition-delay: 0.4s; }
+.layer[data-shown='true'] { opacity: 1; transition: opacity 0.4s ease 0.2s; }
+.layer:has(:focus-visible) { opacity: 1; }
 .layer[data-shown='true'] button { pointer-events: auto; }
 
 .leader { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -62,7 +66,6 @@ code { padding: 0.1em 0.4em; border: 1px solid var(--faint); font-size: 0.9em; }
 
 .inside h1 { font-size: clamp(2.3rem, 3.6vw, 3.9rem); }
 .room-text { position: absolute; left: var(--side); top: calc(var(--nav) + 14px); }
-.outside-view { position: absolute; right: var(--side); top: calc(var(--nav) + 18px); }
 h1 {
   margin: 0 0 0.3em -0.04em;
   font-size: clamp(2.6rem, 4.8vw, 5.2rem);
@@ -71,6 +74,31 @@ h1 {
   letter-spacing: -0.035em;
   line-height: 0.98;
 }
+.room-text .live { margin-top: 0.25rem; color: var(--ink); }
+.room-actions { position: absolute; right: var(--side); top: calc(var(--nav) + 18px); display: flex; gap: 14px; }
+.room-actions .magnetic-face { padding: 0.6rem 1.3rem; font-size: 0.95rem; --cut: 11px; }
+
+/* names under the rooms, on the view of the whole ship */
+.tag { position: absolute; left: 0; top: 0; padding: 0; border: 0; background: none; cursor: pointer; white-space: nowrap; color: var(--ink); }
+.tag span { display: block; padding: 0.5rem 0.9rem; transform: translate(-50%, 0.8rem); border-bottom: 1px solid transparent; transition: border-color 0.15s; }
+.tag:hover span, .tag:focus-visible span { border-color: var(--ember); }
+
+/* where I am along the ship */
+.rail { position: fixed; z-index: 4; left: var(--side); right: var(--side); bottom: 14px; display: flex; justify-content: center; gap: clamp(14px, 2.2vw, 34px); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.rail[data-shown='true'] { opacity: 1; }
+.rail[data-shown='true'] button { pointer-events: auto; }
+.rail button { padding: 0.5rem 0; border: 0; background: linear-gradient(var(--ember), var(--ember)) 0 85% / 0 1px no-repeat; color: var(--quiet); font-size: 0.92rem; white-space: nowrap; cursor: pointer; transition: color 0.18s, background-size 0.18s; }
+.rail button:hover { color: var(--ink); }
+.rail button[aria-current='true'] { color: var(--ink); background-size: 100% 1px; }
+
+.plain-home { padding: calc(var(--nav) + 40px) var(--side); }
+.plain-home li { list-style: none; border-top: 1px solid var(--faint); }
+.plain-home li a { display: grid; padding: 1.1rem 0; text-decoration: none; font-size: 1.5rem; }
+.plain-home ul { margin: 2rem 0 0; padding: 0; }
+.plain-home li span { font-size: 1rem; color: var(--quiet); }
+.tabs { display: flex; gap: 1.6rem; margin-bottom: 1.6rem; }
+.tabs a { padding: 0.4rem 0; color: var(--quiet); text-decoration: none; }
+.tabs a.active { color: var(--ink); border-bottom: 1px solid var(--ember); }
 .room-text p { margin: 0; color: var(--quiet); }
 
 /* the button is the clickable area and never moves; only its face does */
@@ -93,7 +121,6 @@ h1 {
 }
 .magnetic-face > span { display: block; }
 .magnetic:focus-visible .magnetic-face { outline: 2px solid var(--ink); outline-offset: 5px; }
-.outside-view .magnetic-face { padding: 0.6rem 1.3rem; font-size: 0.95rem; --cut: 11px; }
 
 /* pages */
 .page { position: relative; min-height: 100vh; padding: calc(var(--nav) + clamp(28px, 7vh, 76px)) var(--side) 90px; }
@@ -266,6 +293,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .cursor[data-open='true']::after { opacity: 1; transform: none; }
 
 @media (max-width: 900px) {
+  .nav, .rail { gap: 16px; font-size: 0.92rem; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
   .tools { position: static; }
   .tools input[type='search'], .choice { flex: 1 1 100%; max-width: none; }
   .select { flex: 1 1 auto; }
@@ -274,7 +302,7 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 }
 @media (max-aspect-ratio: 1/1) {
   .board { top: auto; bottom: 7vh; right: 24px; }
-  .outside-view { top: auto; bottom: 7vh; right: auto; left: var(--side); }
+  .room-actions { top: auto; bottom: 74px; right: auto; left: var(--side); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

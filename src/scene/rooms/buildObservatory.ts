@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { Body } from '../lines/Body'
 import { Sketch } from '../lines/Sketch'
-import { bay } from '../rooms/bay'
+import { shell } from './bay'
 
 const V = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z)
 
@@ -97,7 +97,7 @@ function chart(s: Sketch) {
 
 export function buildObservatory() {
   const s = new Sketch()
-  bay(s, { wall: 'glass', ribs: [-1.75] })
+  shell(s, { half: 5.4, wall: 'glass', ribs: [-1.75] })
   telescope(s)
   chart(s)
   return s.build()

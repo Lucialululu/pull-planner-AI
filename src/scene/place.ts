@@ -9,10 +9,12 @@ export type Frame = {
   my: number
   size: THREE.Vector2 // drawing buffer
   dpr: number
-  /** 0..1, how awake the pointed-at place is */
+  /** 0..1, how awake the ship is */
   awake: number
   /** 0..1, lines drawing themselves in */
   reveal: number
+  /** where the camera stands along the rooms */
+  stop: number
 }
 
 /** A place the camera can be. Each one sets up its own view and materials before it is drawn. */
