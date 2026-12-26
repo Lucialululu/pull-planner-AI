@@ -438,7 +438,7 @@ li:hover > div > .foot .text-button, .foot .text-button:focus-visible { opacity:
 
 /* advice */
 .coming-text .advice > *, .leak .advice > * { margin-bottom: 0; }
-.odds { margin-top: 1rem; overflow-x: auto; }
+.odds { margin-top: 1rem; overflow-x: auto; container-type: inline-size; }
 .odds table { width: 100%; border-collapse: collapse; }
 .odds th, .odds td { padding: 0.75rem 1.2rem 0.75rem 0; text-align: left; vertical-align: top; font-weight: 520; }
 .odds thead th { padding-top: 0; padding-bottom: 0.5rem; color: var(--quiet); white-space: nowrap; }
@@ -451,6 +451,18 @@ summary { width: fit-content; cursor: pointer; padding: 0.35rem 0; }
 summary:hover { text-decoration: underline; text-underline-offset: 0.25em; }
 .how { margin-top: 0.6rem; }
 .how .odds { margin-top: 0.8rem; }
+/* with little room every column moves closer, so the last one is not cut off */
+@container (max-width: 620px) {
+  .odds th, .odds td { padding-right: 0.7rem; }
+  .odds tbody th { min-width: 6.4rem; }
+  .odds thead th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
+}
+@container (max-width: 400px) {
+  .odds th, .odds td { padding-right: 0.45rem; font-size: 0.86rem; }
+  .odds tbody th { min-width: 5.6rem; }
+  .odds td b { font-size: 1rem; }
+  .odds td .quiet { font-size: 0.78rem; }
+}
 .how > p { margin: 0.7rem 0 0; max-width: 38rem; }
 .pulls .how { margin-top: 1.2rem; }
 .pulls .how .pulls-form { grid-template-columns: repeat(2, minmax(0, 15rem)); }
