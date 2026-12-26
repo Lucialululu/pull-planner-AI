@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Pull planner film</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: 'Plain'; src: url(/node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-standard-normal.woff2) format('woff2-variations'); font-weight: 200 900; font-stretch: 75% 125%; unicode-range: U+30-39, U+49; }
+@font-face { font-family: 'Hubot'; src: url(/node_modules/@fontsource-variable/hubot-sans/files/hubot-sans-latin-standard-normal.woff2) format('woff2-variations'); font-weight: 200 900; font-stretch: 75% 125%; }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0b0807; color: #f4f2ee; font-family: 'Plain', 'Hubot'; font-stretch: 125%; -webkit-font-smoothing: antialiased; }
+.cam { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; visibility: hidden; }
+iframe { border: 0; display: block; width: 1280px; height: 720px; background: #0b0807; }
+.say { position: absolute; display: flex; white-space: pre; font-weight: 800; letter-spacing: -0.045em; line-height: 1; visibility: hidden; }
+.say.small { font-weight: 560; font-stretch: 108%; letter-spacing: -0.01em; }
+.say span { display: inline-block; }
+/* nothing but the app itself may catch the mouse */
+#scrim, #says, #dark { pointer-events: none; }
+#scrim { position: absolute; inset: 0; background: #0b0807; opacity: 0; }
+#dark { position: absolute; inset: 0; background: #0b0807; opacity: 0; }
+</style></head>
+<body>
+<div class="cam" id="app"><iframe></iframe></div>
+<div class="cam" id="teams"><iframe></iframe></div>
+<div class="cam" id="next"><iframe></iframe></div>
+<div id="scrim"></div>
+<div id="says"></div>
+<div id="dark"></div>
+<script type="module" src="/film/film.js"></script>
+</body></html>
