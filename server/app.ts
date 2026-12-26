@@ -9,12 +9,18 @@ import { removeArt, saveArt } from './art.ts'
 import type { Config } from './config.ts'
 import type { Game } from './game.ts'
 import type { Roster } from './roster.ts'
-import type { Updater } from './updater.ts'
 import { FactType } from '../shared/facts.ts'
+import { Subject } from '../shared/advice.ts'
+import { Team } from '../shared/teams.ts'
+import { Adviser, NOT_THERE } from './adviser.ts'
+import { askClaude } from './claude.ts'
+import type { Jobs } from './jobs.ts'
+import { startUpdate } from './updater.ts'
 
 const MB = 1024 * 1024
 
-export function createApp({ config, game, roster, updater, serveApp }: { config: Config; game: Game; roster: Roster; updater: Updater; serveApp: boolean }) {
+export function createApp({ config, game, roster, jobs, ask = askClaude, serveApp }: { config: Config; game: Game; roster: Roster; jobs: Jobs; ask?: typeof askClaude; serveApp: boolean }) {
+  const adviser = new Adviser({ config, game, roster, jobs }, ask)
   const app = new Hono()
   app.use(secureHeaders({ referrerPolicy: 'no-referrer' }))
 
@@ -36,18 +42,20 @@ export function createApp({ config, game, roster, updater, serveApp }: { config:
     console.error(e)
     return c.json({ error: 'Something went wrong on the server.' }, 500)
   })
+  const Key = z.coerce.number().int().min(1)
   const limit = (mb: number) => bodyLimit({ maxSize: mb * MB, onError: (c) => c.json({ error: `That file is too large. The limit is ${mb} MB.` }, 413) })
   const known = (id: string) => Id.safeParse(id).success && game.has(id)
   // someone who is only announced can already get a picture, but not be owned
   const announced = (id: string) => Id.safeParse(id).success && id in roster.facts.all().character
-  const live = () => ({ facts: roster.facts.all(), updated: roster.facts.updated, job: updater.job, review: roster.facts.review })
+  const live = () => ({ facts: roster.facts.all(), updated: roster.facts.updated, job: jobs.job, review: roster.facts.review })
   // pictures of those who are only announced
   const portraits = () => Object.fromEntries(Object.keys(roster.facts.all().character).map((id) => [id, game.art(id)]))
+  const teams = () => roster.teams.all(game.characters())
   const picture = (id: string) => ({ character: game.characters().find((x) => x.id === id) ?? null, art: game.art(id) })
 
   app.get('/api/state', (c) => {
     c.header('Cache-Control', 'no-store')
-    const state: State = { characters: game.characters(), roster: roster.all(), pulls: roster.pulls, settings: roster.settings, data: game.data, portraits: portraits(), ...live() }
+    const state: State = { characters: game.characters(), roster: roster.all(), pulls: roster.pulls, settings: roster.settings, teams: teams(), data: game.data, portraits: portraits(), ...live() }
     return c.json(state)
   })
 
@@ -59,18 +67,35 @@ export function createApp({ config, game, roster, updater, serveApp }: { config:
   app.put('/api/pulls', limit(1), async (c) => c.json((roster.pulls = Pulls.parse(await c.req.json()))))
   app.put('/api/settings', limit(1), async (c) => c.json((roster.settings = Settings.parse(await c.req.json()))))
 
-  // looking for news: one run at a time, and its results wait for my answer
+  // anyone can be in a team, also those I do not own and those who are only announced
+  const team = async (body: Promise<unknown>) => {
+    const t = Team.parse(await body)
+    return t.members.every((id) => game.has(id) || announced(id)) ? t : null
+  }
+  const nobody = { error: 'There is no such character.' }
+  app.post('/api/teams', limit(1), async (c) => {
+    const t = await team(c.req.json())
+    return t ? c.json({ key: roster.teams.add(t), ...t }) : c.json(nobody, 404)
+  })
+  app.put('/api/teams/:key', limit(1), async (c) => {
+    const t = await team(c.req.json())
+    if (!t) return c.json(nobody, 404)
+    return roster.teams.change(Key.parse(c.req.param('key')), t) ? c.json({ ok: true }) : c.json({ error: 'That team is already gone.' }, 404)
+  })
+  app.delete('/api/teams/:key', (c) => (roster.teams.remove(Key.parse(c.req.param('key'))) ? c.json({ ok: true }) : c.json({ error: 'That team is already gone.' }, 404)))
+
+  // Claude does one thing at a time. News waits for my answer
   app.get('/api/update', (c) => {
     c.header('Cache-Control', 'no-store')
     return c.json(live())
   })
   app.post('/api/update', (c) => {
     if (roster.facts.review) return c.json({ error: 'There are still proposed changes to go through.' }, 409)
-    if (!updater.start()) return c.json({ error: 'An update is running already.' }, 409)
+    if (!startUpdate(jobs, roster, ask)) return c.json({ error: 'Claude is busy already.' }, 409)
     return c.json(live())
   })
   app.delete('/api/update', (c) => {
-    updater.cancel()
+    jobs.cancel()
     return c.json(live())
   })
   const Reply = z.strictObject({ accept: z.array(z.string()).max(500), reject: z.array(z.string()).max(500), done: z.boolean().default(false) })
@@ -86,6 +111,22 @@ export function createApp({ config, game, roster, updater, serveApp }: { config:
     if (!roster.facts.remove(type, c.req.param('id'))) return c.json({ error: 'It is already gone.' }, 404)
     return c.json(live())
   })
+
+  // advice about one character: the odds at any time, Claude's opinion only when I ask for it
+  app.get('/api/advice/:type/:id', (c) => {
+    c.header('Cache-Control', 'no-store')
+    const look = adviser.look(Subject.parse(c.req.param()))
+    return look ? c.json(look) : c.json({ error: NOT_THERE }, 404)
+  })
+  app.post('/api/advice/:type/:id', (c) => {
+    const problem = adviser.start(Subject.parse(c.req.param()))
+    return problem ? c.json({ error: problem }, problem === NOT_THERE ? 404 : 409) : c.json(live())
+  })
+  app.patch('/api/saved/:key', limit(1), async (c) => {
+    const { like } = z.strictObject({ like: z.boolean() }).parse(await c.req.json())
+    return roster.advice.like(Key.parse(c.req.param('key')), like) ? c.json({ ok: true }) : c.json({ error: 'It is already gone.' }, 404)
+  })
+  app.delete('/api/saved/:key', (c) => (roster.advice.remove(Key.parse(c.req.param('key'))) ? c.json({ ok: true }) : c.json({ error: 'It is already gone.' }, 404)))
 
   app.get('/api/export', (c) => {
     const file = roster.export()

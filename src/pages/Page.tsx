@@ -1,19 +1,29 @@
-import { useCallback, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router'
-import { Panel } from '../roster/Panel'
+import { useCallback, useState, type ReactNode } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { Viewer } from '../roster/Viewer'
 import { useRoster } from '../roster/store'
 
 /**
- * Heading, content and the character panel, which has its own address under the
- * page. A plain page has no panel and works without the game data; `tool` stands
- * beside the heading.
+ * Heading, content and the view of one character, which has its own address under
+ * the page; `people` are the ones in the grid behind it. A plain page has no such
+ * view and works without the game data; `tool` stands beside the heading.
  */
-export function Page({ title, note, base = '/', tool, plain = false, children }: { title: string; note: ReactNode; base?: string; tool?: ReactNode; plain?: boolean; children: ReactNode }) {
-  const { status, data, load } = useRoster()
+export function Page({ title, note, base = '/', people = [], tool, plain = false, children }: { title: string; note: ReactNode; base?: string; people?: string[]; tool?: ReactNode; plain?: boolean; children: ReactNode }) {
+  const { status, data, characters, load } = useRoster()
   const { id } = useParams()
+  const known = (who: string) => characters.some((c) => c.id === who)
   const close = useClose(base)
+  const go = useNavigate()
+  const move = useCallback((to: string) => void go(`${base}/${to}`, { preventScrollReset: true, replace: true }), [go, base])
+  // it stays a moment longer than its address, to go back into its card
+  const [open, setOpen] = useState(id)
+  if (id && id !== open) setOpen(id)
+  const gone = useCallback(() => {
+    setOpen(undefined)
+    document.getElementById(`card-${open}`)?.focus({ preventScroll: true })
+  }, [open])
   return (
-    <main className="page" data-panel={!!id}>
+    <main className="page">
       <header className="page-head">
         <div>
           <h1>{title}</h1>
@@ -26,8 +36,10 @@ export function Page({ title, note, base = '/', tool, plain = false, children }:
         <div className="empty"><h2>The server is not answering</h2><p>Start it with <code>npm start</code>, then try again.</p><button type="button" className="box-button cut" onClick={() => void load()}>Try again</button></div>
       ) : status === 'ready' && !data && !plain ? (
         <div className="empty"><h2>No characters yet</h2><p>Run <code>npm run sync</code> once to download the character data and art. Then restart the app.</p></div>
+      ) : status === 'ready' && !plain && id && !known(id) ? (
+        <div className="empty"><h2>There is no such character</h2><p><Link to={base}>Show everyone</Link></p></div>
       ) : status === 'ready' ? children : null}
-      {id && !plain && status === 'ready' && <Panel id={id} onClose={close} />}
+      {open && !plain && status === 'ready' && data && known(open) && <Viewer id={open} people={people} leaving={!id} onGo={move} onClose={close} onGone={gone} />}
     </main>
   )
 }
@@ -39,9 +51,5 @@ export function useOpen(base: string) {
 }
 function useClose(base: string) {
   const go = useNavigate()
-  const { id } = useParams()
-  return useCallback(() => {
-    void go(base, { preventScrollReset: true, replace: true })
-    document.getElementById(`card-${id}`)?.focus({ preventScroll: true })
-  }, [go, base, id])
+  return useCallback(() => void go(base, { preventScrollReset: true, replace: true }), [go, base])
 }

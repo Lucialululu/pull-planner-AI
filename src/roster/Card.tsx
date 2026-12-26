@@ -15,6 +15,13 @@ export function Placeholder({ name }: { name: string }) {
   )
 }
 
+/** The small picture of someone, or the drawing in its place when there is none or it does not load. */
+export function Face({ src, name, lazy = true }: { src?: string; name: string; lazy?: boolean }) {
+  const [broken, setBroken] = useState<string>()
+  if (!src || src === broken) return <Placeholder name={name} />
+  return <img src={src} alt="" loading={lazy ? 'lazy' : 'eager'} decoding={lazy ? 'async' : 'auto'} draggable={false} onError={() => setBroken(src)} />
+}
+
 /** Lets a picture file be dropped on something. */
 export function useDrop(id: string) {
   const [over, setOver] = useState(false)
@@ -52,7 +59,7 @@ export const Card = memo(function Card({ character: c, entry: e, art, open, quic
         onClick={() => onPick(c.id)}
       >
         <span className="frame">
-          <span className="art">{art ? <img src={art.card} alt="" loading="lazy" decoding="async" draggable={false} /> : <Placeholder name={c.name} />}</span>
+          <span className="art"><Face src={art?.card} name={c.name} /></span>
           <svg viewBox="0 0 200 250" aria-hidden="true"><path d={FRAME} /><path className="drawn" d={FRAME} pathLength="1" /></svg>
         </span>
         <span className="card-name">

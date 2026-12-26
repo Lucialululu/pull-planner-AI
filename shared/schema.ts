@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { Analysis } from './advice.ts'
 import { Facts, Id, type Job, type Review } from './facts.ts'
+import { Team, type MyTeam } from './teams.ts'
 
 export { Id }
 
@@ -27,11 +29,14 @@ export const Pulls = z.strictObject({
   income: amount,
   character: Banner,
   lightCone: Banner,
+  /** the Fate collaboration counts for itself */
+  fate: z.strictObject({ character: Banner, lightCone: Banner }).default({ character: { pity: 0, guaranteed: false }, lightCone: { pity: 0, guaranteed: false } }),
 })
 export const NO_PULLS: Pulls = {
   jades: 0, passes: 0, income: 0,
   character: { pity: 0, guaranteed: false },
   lightCone: { pity: 0, guaranteed: false },
+  fate: { character: { pity: 0, guaranteed: false }, lightCone: { pity: 0, guaranteed: false } },
 }
 
 /** Names that Claude Code understands; each means the newest model of that family. */
@@ -39,7 +44,7 @@ export const MODELS = ['haiku', 'sonnet', 'opus', 'fable'] as const
 export const Settings = z.strictObject({
   /** which of the two Trailblazers to show */
   trailblazer: z.enum(['a', 'b']),
-  /** the model that looks things up */
+  /** the model that looks things up and gives advice */
   model: z.enum(MODELS).default('sonnet'),
 })
 export const NO_SETTINGS: Settings = { trailblazer: 'a', model: 'sonnet' }
@@ -53,6 +58,10 @@ export const ExportFile = z.strictObject({
   settings: Settings,
   /** missing in files from before there was news; what I have then stays */
   facts: Facts.optional(),
+  /** missing in files from before there was advice */
+  advice: z.array(Analysis).max(2000).optional(),
+  /** missing in files from before I could build teams */
+  teams: z.array(Team).max(200).optional(),
 })
 
 export type Build = z.infer<typeof Build>
@@ -84,6 +93,7 @@ export type State = {
   roster: Record<string, Entry>
   pulls: Pulls
   settings: Settings
+  teams: MyTeam[]
   /** null until `npm run sync` has run */
   data: { version: string; synced: string } | null
   facts: Facts

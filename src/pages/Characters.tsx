@@ -21,7 +21,7 @@ export function Characters() {
   const owned = characters.filter((c) => roster[c.id]?.owned).length
 
   return (
-    <Page title="All characters" note={`You own ${owned} of ${characters.length}.`} base="/characters">
+    <Page title="All characters" note={`You own ${owned} of ${characters.length}.`} base="/characters" people={shown.map((c) => c.id)}>
       <div className="tools" role="search">
         <input type="search" aria-label="Search by name" placeholder="Search by name" value={filters.text} onChange={(e) => filter({ text: e.target.value })} />
         <Select label="Path" value={filters.path} options={paths} onChange={(path) => filter({ path })} />

@@ -1,7 +1,9 @@
 import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { Advice } from './advice.ts'
 import { Facts } from './facts.ts'
+import { Teams } from './teams.ts'
 import { Entry, ExportFile, NO_ENTRY, NO_PULLS, NO_SETTINGS, Pulls, Settings, type EntryChange } from '../shared/schema.ts'
 
 const KEEP_BACKUPS = 20
@@ -12,6 +14,8 @@ export class Roster {
   private db: DatabaseSync
   private backups: string
   facts: Facts
+  advice: Advice
+  teams: Teams
 
   constructor(file: string, backups: string) {
     mkdirSync(dirname(file), { recursive: true })
@@ -32,6 +36,8 @@ export class Roster {
       CREATE TABLE IF NOT EXISTS facts (type TEXT NOT NULL, id TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (type, id)) STRICT;
     `)
     this.facts = new Facts(this.db, this)
+    this.advice = new Advice(this.db)
+    this.teams = new Teams(this.db)
   }
 
   all(): Record<string, Entry> {
@@ -80,7 +86,7 @@ export class Roster {
   }
 
   export(): ExportFile {
-    return { app: 'pull-planner', format: 1, exported: new Date().toISOString(), roster: this.all(), pulls: this.pulls, settings: this.settings, facts: this.facts.all() }
+    return { app: 'pull-planner', format: 1, exported: new Date().toISOString(), roster: this.all(), pulls: this.pulls, settings: this.settings, facts: this.facts.all(), advice: this.advice.all(), teams: this.teams.all().map(({ key: _, ...t }) => t) }
   }
 
   /** Replaces everything with the contents of an export file, after a backup. All or nothing. */
@@ -92,6 +98,8 @@ export class Roster {
       this.pulls = file.pulls
       this.settings = file.settings
       if (file.facts) this.facts.replace(file.facts)
+      if (file.advice) this.advice.replace(file.advice)
+      if (file.teams) this.teams.replace(file.teams)
     })
   }
 

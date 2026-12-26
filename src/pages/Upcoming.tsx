@@ -1,12 +1,16 @@
+import { useLayoutEffect, useRef } from 'react'
 import { Link, useParams } from 'react-router'
 import { isExact, isOfficial, slug } from '../../shared/facts.ts'
+import { Advice } from '../advice/Advice'
 import { SourceLink, siteOf } from '../news/SourceLink'
 import { date, left, useNow } from '../news/time'
 import { UpdateBar } from '../news/UpdateBar'
 import { isRerun, names, person, phases, undated, type Person, type Phase } from '../news/upcoming'
-import { Placeholder, useDrop } from '../roster/Card'
+import { Face, useDrop } from '../roster/Card'
 import { entryOf, useRoster } from '../roster/store'
+import { forget, fly, noted, poseOf, takeOff } from '../ui/fly'
 import { Remove } from '../ui/Remove'
+import { Sharp } from '../ui/Sharp'
 import { Page } from './Page'
 
 /** What I have of someone, in a few words. */
@@ -26,9 +30,9 @@ function People({ people, version }: { people: Person[]; version: string | null 
     <ul className="people" data-few={few}>
       {people.map((p) => (
         <li key={p.id} className="card" data-owned="true">
-          <Link to={`/upcoming/${p.id}`} data-cursor="Open">
+          <Link id={`person-${p.id}`} to={`/upcoming/${p.id}`} data-cursor="Open" onClick={(e) => takeOff(p.id, e.currentTarget.querySelector('.art > *'), e.currentTarget.querySelector('.frame'), few ? 0.05 : 0.08)}>
             <span className="frame">
-              <span className="art">{p.art ? <img src={few ? p.art.full : p.art.card} alt="" loading="lazy" decoding="async" draggable={false} /> : <Placeholder name={p.name} />}</span>
+              <span className="art"><Face src={few ? p.art?.full : p.art?.card} name={p.name} /></span>
               {few ? <svg viewBox="0 0 400 400" aria-hidden="true"><path d="M20 .6 H399.4 V380 L380 399.4 H.6 V20 Z" /></svg> : <svg viewBox="0 0 200 250" aria-hidden="true"><path d="M16 .6 H199.4 V234 L184 249.4 H.6 V16 Z" /></svg>}
             </span>
             <span className="card-name">{p.name}</span>
@@ -68,6 +72,20 @@ export function Upcoming() {
   const all = phases(from, now)
   const waiting = undated(from)
   const first = all.findIndex((p) => p.state === 'next')
+  // coming back from someone: their picture returns to its card
+  useLayoutEffect(() => {
+    const from = noted()
+    if (!from) return
+    forget()
+    // after the page has been scrolled to its place, but before anything is drawn
+    queueMicrotask(() => {
+      const card = document.getElementById(`person-${from.id}`), frame = card?.querySelector('.frame'), art = card?.querySelector<HTMLElement>('.art')
+      if (!card || !frame || !art?.firstElementChild) return
+      const r = frame.getBoundingClientRect()
+      if (r.top < 60 || r.bottom > window.innerHeight) card.scrollIntoView({ block: 'center' })
+      fly(from.picture, from.pose, art, poseOf(art.firstElementChild, frame, card.closest('[data-few="true"]') ? 0.05 : 0.08))
+    })
+  }, [])
   return (
     <Page title="Upcoming" note="What runs now and what is officially announced, for the European server." tool={<UpdateBar />} plain>
       {all.map((p, i) => <PhaseBlock key={p.key} phase={p} now={now} title={p.state === 'now' ? 'On now' : i === first ? 'Next' : p.state === 'next' ? 'After that' : 'Announced'} />)}
@@ -94,6 +112,18 @@ export function Coming() {
   const drop = useDrop(id)
   const mine = useMine()
   const p = from.status === 'ready' ? person(from, id) : null
+  const place = useRef<HTMLDivElement>(null)
+  // the picture comes from the card that was clicked, and tells the page after this one where it was
+  useLayoutEffect(() => {
+    const el = place.current
+    const start = noted(id)
+    forget()
+    if (el && start) queueMicrotask(() => { if (el.firstElementChild) fly(start.picture, start.pose, el, poseOf(el.firstElementChild)) })
+    return () => {
+      const r = el?.getBoundingClientRect()
+      if (el && r && r.bottom > 60 && r.top < window.innerHeight) takeOff(id, el.firstElementChild)
+    }
+  }, [id])
   if (from.status === 'ready' && !p) return <main className="page"><div className="empty"><h1>Nothing is announced about them</h1><p><Link to="/upcoming">Back to Upcoming</Link></p></div></main>
   if (!p) return <Page title="Upcoming" note="" plain>{null}</Page>
   const { character: c, announced: a } = p
@@ -103,7 +133,7 @@ export function Coming() {
   const canAdd = !!a && !c?.art
   return (
     <main className="page coming" data-drop={canAdd && drop.over} {...(canAdd ? drop.handlers : {})}>
-      <div className="coming-art">{p.art ? <img src={p.art.full} alt={`${p.name}, splash art`} draggable={false} /> : <Placeholder name={p.name} />}</div>
+      <div ref={place} className="coming-art"><Sharp art={p.art} name={p.name} /></div>
       <div className="coming-text">
         <p><Link to="/upcoming" className="text-button">All upcoming</Link></p>
         <h1>{p.name}</h1>
@@ -123,6 +153,7 @@ export function Coming() {
             </section>
           )
         })}
+        <Advice subject={{ type: 'character', id }} art={p.art} />
         {a && (
           <section>
             <h2>What is known</h2>

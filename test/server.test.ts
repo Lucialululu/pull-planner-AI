@@ -9,7 +9,7 @@ import { Game } from '../server/game.ts'
 import { Roster } from '../server/roster.ts'
 import { claudeArgs, planOnlyEnv, ClaudeProblem, type Answer, type Ask } from '../server/claude.ts'
 import { prompt, propose } from '../server/update.ts'
-import { Updater } from '../server/updater.ts'
+import { Jobs } from '../server/jobs.ts'
 import { moment, NO_FACTS, type Banner, type News } from '../shared/facts.ts'
 import { ExportFile, type State } from '../shared/schema.ts'
 
@@ -24,7 +24,7 @@ function start(characters: Record<string, unknown>) {
   writeFileSync(join(dir, 'game/characters.json'), JSON.stringify(characters))
   const game = new Game(config)
   game.extra = () => roster.facts.playable()
-  app = createApp({ config, game, roster, updater: new Updater(roster, (a) => ask(a)), serveApp: false })
+  app = createApp({ config, game, roster, jobs: new Jobs(roster), ask: (a) => ask(a), serveApp: false })
   return game
 }
 
@@ -71,7 +71,7 @@ test('bad changes are refused and nothing is saved', async () => {
 
 test('export and import give back the same account, with a backup first', async () => {
   await call('PATCH', '/api/roster/1001', { owned: true, eidolon: 6 })
-  await call('PUT', '/api/pulls', { jades: 12000, passes: 14, income: 9000, character: { pity: 33, guaranteed: true }, lightCone: { pity: 5, guaranteed: false } })
+  await call('PUT', '/api/pulls', { jades: 12000, passes: 14, income: 9000, character: { pity: 33, guaranteed: true }, lightCone: { pity: 5, guaranteed: false }, fate: { character: { pity: 12, guaranteed: false }, lightCone: { pity: 0, guaranteed: true } } })
   await call('PUT', '/api/settings', { trailblazer: 'b' })
   const file = ExportFile.parse(await (await call('GET', '/api/export')).json())
   await call('PATCH', '/api/roster/8001', { owned: true })
@@ -204,7 +204,7 @@ test('a problem with Claude Code is said plainly', async () => {
   ask = async () => { throw new ClaudeProblem('Claude Code is signed out.') }
   await call('POST', '/api/update')
   await settle()
-  assert.deepEqual((await state()).job, { state: 'failed', message: 'Claude Code is signed out.' })
+  assert.deepEqual((await state()).job, { kind: 'update', name: 'Looking for news', path: '/update', state: 'failed', message: 'Claude Code is signed out.' })
 })
 
 test('Claude gets the web and nothing else, never an API key, and hears nothing about my account', async () => {
@@ -228,7 +228,7 @@ test('Claude gets the web and nothing else, never an API key, and hears nothing 
 
 test('an announced character can be marked once its banner runs, and an old export keeps the news', async () => {
   const value = { name: 'Miyabi', path: 'Destruction', element: 'Ice', rarity: 5, version: '4.8', kit: 'full' as const, notes: [], sources: [source(['name'])] }
-  const banner = (start: string) => ({ kind: 'character' as const, featured: ['Miyabi'], fourStars: [], version: '4.8', start, end: null, collaboration: true, sources: [source(['start'])] })
+  const banner = (start: string) => ({ kind: 'character' as const, featured: ['Miyabi'], fourStars: [], version: '4.8', start, end: null, collaboration: true, counter: null, signatureOf: null, sources: [source(['start'])] })
   const old = roster.export()
   delete old.facts
   roster.facts.replace({ banner: { b: banner('2999-01-01') }, character: { miyabi: value }, news: {} })

@@ -7,8 +7,10 @@
     "dev": "node scripts/dev.mjs",
     "build": "tsc --noEmit && vite build",
     "start": "npm run build && node --disable-warning=ExperimentalWarning server/index.ts",
+    "demo": "npm run build && node --disable-warning=ExperimentalWarning server/demo.ts",
     "typecheck": "tsc --noEmit",
     "shots": "node scripts/shots.mjs",
+    "hsr": "node --disable-warning=ExperimentalWarning server/hsr.ts",
     "sync": "node --disable-warning=ExperimentalWarning server/sync.ts",
     "test": "node --test --disable-warning=ExperimentalWarning test/*.test.ts"
   },

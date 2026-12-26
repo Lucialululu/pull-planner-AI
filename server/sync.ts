@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { saveArt } from './art.ts'
 import { config } from './config.ts'
 import { RawCharacters, RawNames } from './game.ts'
+import { digest, RawConeRanks, RawCones, RawOwners, RawRanks, RawSkills, RawTraces } from './kits.ts'
 
 const REPO = 'Mar-7th/StarRailRes'
 const RAW = `https://raw.githubusercontent.com/${REPO}/master`
@@ -17,7 +18,7 @@ const AT_ONCE = 4
 async function get(url: string): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(120_000), headers: { 'User-Agent': 'pull-planner' } })
+      const r = await fetch(url, { signal: AbortSignal.timeout(120_000) })
       if (r.ok) return r
       if (r.status < 500 && r.status !== 429) throw Object.assign(new Error(`${url} answered ${r.status}`), { final: true })
       throw new Error(`${url} answered ${r.status}`)
@@ -38,10 +39,19 @@ async function main() {
   const json = async (path: string) => (await get(`${RAW}/${path}`)).json()
   const info = z.object({ version: z.string() }).parse(await json('info.json'))
   // everything is checked before anything is replaced
+  const en = (name: string) => json(`index_new/en/${name}.json`)
+  const characters = await en('characters')
+  const paths = RawNames.parse(await en('paths'))
   const files = {
-    'characters.json': RawCharacters.parse(await json('index_new/en/characters.json')),
-    'paths.json': RawNames.parse(await json('index_new/en/paths.json')),
-    'elements.json': RawNames.parse(await json('index_new/en/elements.json')),
+    'characters.json': RawCharacters.parse(characters),
+    'paths.json': paths,
+    'elements.json': RawNames.parse(await en('elements')),
+    // abilities, for the adviser
+    'kits.json': digest({
+      owners: RawOwners.parse(characters), paths,
+      skills: RawSkills.parse(await en('character_skills')), traces: RawTraces.parse(await en('character_skill_trees')), ranks: RawRanks.parse(await en('character_ranks')),
+      cones: RawCones.parse(await en('light_cones')), coneRanks: RawConeRanks.parse(await en('light_cone_ranks')),
+    }),
   }
   for (const [name, value] of Object.entries(files)) await write(join(config.game, name), value)
   await write(join(config.game, 'info.json'), { version: info.version, synced: new Date().toISOString() })

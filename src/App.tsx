@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router'
 import { Characters } from './pages/Characters'
 import { Home } from './pages/Home'
 import { Mine } from './pages/Mine'
+import { Teams } from './pages/Teams'
 import { JobNote } from './news/UpdateBar'
-import { News } from './pages/News'
+import { Leak, News } from './pages/News'
 import { Review } from './pages/Review'
 import { Coming, Upcoming } from './pages/Upcoming'
 import { useRoster } from './roster/store'
@@ -13,22 +14,26 @@ import { trackMouse } from './state/input'
 import { pageTop, spotOf } from './state/spots'
 import { show, skip, study, useStage } from './state/stage'
 import { Cursor } from './ui/Cursor'
+import { Guard } from './ui/Guard'
+import { magnets } from './ui/magnets'
+import { Roll } from './ui/Roll'
 
 const DevPanel = import.meta.env.DEV ? lazy(() => import('./scene/DevPanel')) : null
 
 /** Without WebGL everything still works, only the drawings are missing. */
-const canDraw = !!document.createElement('canvas').getContext('webgl2')
+const hasWebGL = !!document.createElement('canvas').getContext('webgl2')
 
 /** A room starts with its scene; pages further in start with their text. Going back or forward returns to where I was. The browser's own way fails when the pages differ in height. */
 const places = new Map<string, number>()
-function useScroll() {
+function useScroll(canDraw: boolean) {
   const { pathname, key } = useLocation()
   const how = useNavigationType()
   const first = pathname.split('/')[1]
   // the panel of a character and the two sides of the news stay where they are; an announced character is a page of its own
-  const page = first === 'upcoming' ? pathname : first
+  const leak = /^\/news\/leaks\/./.test(pathname)
+  const page = first === 'upcoming' || leak ? pathname : first
   const spot = spotOf(pathname)
-  const further = pathname === '/update' || /^\/upcoming\/./.test(pathname)
+  const further = pathname === '/update' || leak || /^\/upcoming\/./.test(pathname)
   const latest = useRef({ page: '', spot: 0 })
   const veil = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -69,11 +74,23 @@ export function App() {
   const problem = useRoster((s) => s.problem)
   const status = useRoster((s) => s.status)
   useEffect(trackMouse, [])
-  useEffect(() => void useRoster.getState().load(), [])
+  useEffect(magnets, [])
+  useEffect(() => {
+    void useRoster.getState().load()
+    const back = () => void useRoster.getState().refresh()
+    window.addEventListener('focus', back)
+    return () => window.removeEventListener('focus', back)
+  }, [])
 
   // the camera follows the address
   useEffect(() => show(pathname), [pathname])
-  const veil = useScroll()
+  const [canDraw, setCanDraw] = useState(hasWebGL)
+  const veil = useScroll(canDraw)
+  // the tab of the browser says where I am
+  useEffect(() => {
+    const at = document.getElementById('viewer-name')?.getAttribute('aria-label') ?? document.querySelector('main h1')?.textContent
+    document.title = home || !at ? 'Pull planner' : `${at} | Pull planner`
+  }, [pathname, status, home])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const { jumping, settled } = useStage.getState()
@@ -87,20 +104,21 @@ export function App() {
 
   return (
     <div className="app" data-place={place} data-jumping={jumping} data-flat={!canDraw} data-pointing={hover !== null} onPointerDownCapture={() => skip(false)}>
-      {canDraw && <Stage />}
+      {canDraw && <Guard instead={<></>} onFail={() => setCanDraw(false)}><Stage /></Guard>}
       {study === null && (
         <>
           <nav className="nav" aria-label="Pages">
-            <NavLink to="/" end>Home</NavLink>
-            <NavLink to="/upcoming">Upcoming</NavLink>
-            <NavLink to="/news">News</NavLink>
-            <NavLink to="/characters">All characters</NavLink>
-            <NavLink to="/mine">My characters</NavLink>
+            <NavLink to="/" end><Roll>Home</Roll></NavLink>
+            <NavLink to="/upcoming"><Roll>Upcoming</Roll></NavLink>
+            <NavLink to="/news"><Roll>News</Roll></NavLink>
+            <NavLink to="/characters"><Roll>All characters</Roll></NavLink>
+            <NavLink to="/mine"><Roll>My characters</Roll></NavLink>
             <JobNote />
           </nav>
-          <Routes>
+          <Guard key={pathname.split('/')[1]}><Routes>
             <Route path="/" element={<Home drawn={canDraw} />} />
             <Route path="/characters/:id?" element={<Characters />} />
+            <Route path="/mine/teams" element={<Teams />} />
             <Route path="/mine/:id?" element={<Mine />} />
             <Route path="/upcoming" element={<Upcoming />} />
             <Route path="/upcoming/:id" element={<Coming />} />
@@ -108,8 +126,9 @@ export function App() {
             <Route path="/news" element={<Navigate to="/news/official" replace />} />
             <Route path="/news/official" element={<News kind="official" />} />
             <Route path="/news/leaks" element={<News kind="leaks" />} />
+            <Route path="/news/leaks/:id" element={<Leak />} />
             <Route path="*" element={<Missing />} />
-          </Routes>
+          </Routes></Guard>
           {problem && status === 'ready' && (
             <div className="problem" role="alert"><p>{problem}</p><button type="button" className="text-button" onClick={useRoster.getState().dismiss}>Dismiss</button></div>
           )}

@@ -31,6 +31,10 @@ export const Banner = z.strictObject({
   end: When.nullable(),
   /** runs with another game; may have its own rules for pity */
   collaboration: z.boolean(),
+  /** whether pity is shared with the normal banners or counted apart; null when no page says so */
+  counter: z.enum(['shared', 'own']).nullable().default(null),
+  /** light cones only: the character whose signature it is */
+  signatureOf: text(60).nullable().default(null),
   sources: Sources,
 })
 
@@ -43,7 +47,7 @@ export const Announced = z.strictObject({
   version: Version.nullable(),
   /** how much of the abilities is officially published */
   kit: z.enum(['none', 'partly', 'full']),
-  notes: z.array(z.strictObject({ text: text(400), url: Link })).max(8),
+  notes: z.array(z.strictObject({ text: text(600), url: Link })).max(16),
   sources: Sources,
 })
 
@@ -97,8 +101,10 @@ export type Review = z.infer<typeof Review>
 /** The one job that may run. */
 export type Job =
   | { state: 'idle' }
-  | { state: 'running'; started: string; step: string; pages: number }
-  | { state: 'failed'; message: string }
+  | (Task & { state: 'running'; started: string; step: string; pages: number })
+  | (Task & { state: 'failed'; message: string })
+/** What it is about: looking for news, or advice about someone; `path` is the page that shows it. */
+export type Task = { kind: 'update' | 'advice'; name: string; path: string }
 
 export const slug = (name: string) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '')
 

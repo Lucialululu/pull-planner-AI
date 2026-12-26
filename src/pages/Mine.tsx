@@ -4,6 +4,7 @@ import type { Character, ExportFile, Pulls } from '../../shared/schema.ts'
 import { Grid } from '../roster/Grid'
 import { byRelease, entryOf, useRoster } from '../roster/store'
 import { Count, Select, Switch } from '../ui/fields'
+import { Tab, Tabs } from '../ui/Tabs'
 import { Page, useOpen } from './Page'
 
 const SORTS = [['newest', 'Newest first'], ['name', 'By name'], ['path', 'By path'], ['eidolon', 'By eidolon']] as const
@@ -12,11 +13,11 @@ function PullsForm() {
   const pulls = useRoster((s) => s.pulls)
   const { setPulls } = useRoster.getState()
   const set = (p: Partial<Pulls>) => setPulls({ ...pulls, ...p })
-  const banner = (key: 'character' | 'lightCone', title: string) => (
+  const banner = (title: string, b: Pulls['character'], change: (b: Pulls['character']) => void) => (
     <fieldset>
       <legend>{title}</legend>
-      <Count label="Pity" value={pulls[key].pity} max={200} onChange={(pity) => set({ [key]: { ...pulls[key], pity } })} />
-      <Switch checked={pulls[key].guaranteed} onChange={(guaranteed) => set({ [key]: { ...pulls[key], guaranteed } })}>Next one is guaranteed</Switch>
+      <Count label="Pity" value={b.pity} max={200} onChange={(pity) => change({ ...b, pity })} />
+      <Switch checked={b.guaranteed} onChange={(guaranteed) => change({ ...b, guaranteed })}>Next one is guaranteed</Switch>
     </fieldset>
   )
   return (
@@ -29,9 +30,16 @@ function PullsForm() {
           <Count label="Passes" value={pulls.passes} max={9_999_999} onChange={(passes) => set({ passes })} />
           <Count label="Jades per version" value={pulls.income} max={9_999_999} onChange={(income) => set({ income })} />
         </fieldset>
-        {banner('character', 'Character banner')}
-        {banner('lightCone', 'Light cone banner')}
+        {banner('Character banner', pulls.character, (character) => set({ character }))}
+        {banner('Light cone banner', pulls.lightCone, (lightCone) => set({ lightCone }))}
       </div>
+      <details className="how">
+        <summary>Fate collaboration, which counts separately</summary>
+        <div className="pulls-form">
+          {banner('Character', pulls.fate.character, (character) => set({ fate: { ...pulls.fate, character } }))}
+          {banner('Light cone', pulls.fate.lightCone, (lightCone) => set({ fate: { ...pulls.fate, lightCone } }))}
+        </div>
+      </details>
     </section>
   )
 }
@@ -83,6 +91,8 @@ function Transfer() {
   )
 }
 
+export const MineTabs = () => <Tabs label="My characters" tabs={[['/mine', 'Characters'], ['/mine/teams', 'Teams']]} />
+
 export function Mine() {
   const { characters, roster } = useRoster()
   const [sort, setSort] = useState<string>('newest')
@@ -101,17 +111,20 @@ export function Mine() {
   const owned = mine.filter((c) => roster[c.id]?.owned).length
 
   return (
-    <Page title="My characters" note={owned === 1 ? 'One character.' : `${owned} characters.`} base="/mine">
-      <PullsForm />
-      {mine.length ? (
-        <>
-          <div className="tools"><Select label="Sort" value={sort} options={SORTS} onChange={setSort} /></div>
-          <Grid characters={mine} openId={id} badges onOpen={open} />
-        </>
-      ) : (
-        <div className="empty"><h2>Nobody here yet</h2><p>Open <Link to="/characters">All characters</Link> and use Quick add to mark the ones you own.</p></div>
-      )}
-      <Transfer />
+    <Page title="My characters" note={owned === 1 ? 'One character.' : `${owned} characters.`} base="/mine" people={mine.map((c) => c.id)}>
+      <MineTabs />
+      <Tab group="mine" at={0}>
+        <PullsForm />
+        {mine.length ? (
+          <>
+            <div className="tools"><Select label="Sort" value={sort} options={SORTS} onChange={setSort} /></div>
+            <Grid characters={mine} openId={id} badges onOpen={open} />
+          </>
+        ) : (
+          <div className="empty"><h2>Nobody here yet</h2><p>Open <Link to="/characters">All characters</Link> and use Quick add to mark the ones you own.</p></div>
+        )}
+        <Transfer />
+      </Tab>
     </Page>
   )
 }

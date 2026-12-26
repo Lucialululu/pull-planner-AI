@@ -87,11 +87,11 @@ export function Home({ drawn }: { drawn: boolean }) {
   const inside = place === 'inside' && !jumping
   return (
     <main className="home" data-inside={inside || !drawn}>
-      <h1 className="unseen">Home</h1>
+      {drawn && <h1 className="unseen">Home</h1>}
       {drawn && <Outside shown={place === 'ship' && !jumping} />}
       {drawn && <Inside shown={inside} />}
       <div className="under" inert={!inside && drawn}>
-        {!drawn && <p className="quiet">This browser cannot draw the ship. Everything else works.</p>}
+        {!drawn && <header className="page-head"><div><h1>Pull planner</h1><p className="quiet">This browser cannot draw the ship. Everything else works.</p></div><hr /></header>}
         <ul className="ways">
           {SPOTS.map((s, i) => (
             <li key={s.id}><Link to={s.path}><h2>{s.name}</h2><p className="quiet">{s.line}</p><p><Live spot={i} /></p></Link></li>

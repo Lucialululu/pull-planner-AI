@@ -22,6 +22,8 @@ const Reply = z.object({
     start: nullable('for the European server: YYYY-MM-DD, or with a time as YYYY-MM-DDTHH:MM:SS+01:00 if a page states the time'),
     end: nullable('like start'),
     collaboration: z.boolean().describe('true for characters or light cones from another game'),
+    counter: z.enum(['shared', 'own']).nullable().default(null).describe('collaborations only: "shared" if the official warp notice says the guaranteed drop counter is shared with the normal event warps, "own" if it says it is independent, null if no page says so'),
+    signatureOf: z.string().nullable().default(null).describe('light cones only: name of the character whose signature light cone this is'),
     sources: z.array(SourceIn),
   })),
   characters: z.array(z.object({
@@ -71,7 +73,7 @@ ${JSON.stringify(facts)}
 Find out what has changed and give me only entries that are new or different. An entry you give replaces the whole old one, so repeat what stays the same. If nothing changed, return empty lists.
 
 1. Banners (event warps) that run now and that are officially announced: characters and light cones, new ones and reruns, both halves of the version. Make one entry per banner, that is per featured 5-star. If several run at the same time with the same dates, they are still separate entries. Leave out banners that have ended.
-2. Announced characters: everyone the makers of the game have officially presented who is not playable yet, or who became playable in the current version. Give only what was officially published about them.
+2. Announced characters: everyone the makers of the game have officially presented who is not playable yet, or who became playable in the current version. Give only what was officially published about them. If their abilities are published, use one note per ability with its effect and its most important numbers: basic attack, skill, ultimate, talent, bonus traces and each eidolon. These notes help to judge how useful they are.
 3. Official news of the last six weeks: version dates, livestreams, banner announcements, important changes. At most 8, the most important ones.
 4. Leaks about coming characters and banners: at most 8, the most talked about. Judge how reliable each one is from its origin and from how well that origin did before. A leak goes only into news with the kind "leak". It never goes into banners or characters, not even into their sources or notes.
 5. For each leak I already have that is still open: if something official now settles it, give it again with the outcome "confirmed" or "wrong" and a link to the announcement.
@@ -136,7 +138,7 @@ export function propose(answer: unknown, facts: Facts, seen: Set<string>, now = 
     const entry = { ...b, start: when(b.start), end: when(b.end) }
     // the same banner again, even if Claude forgot its id
     const match = Object.entries(facts.banner).find(([k, o]) => k === id || (o.kind === b.kind && o.version === b.version && same(o.featured.map(slug), b.featured.map(slug))))
-    const s = supported(entry, sources, ['version', 'start', 'end'], match?.[1])
+    const s = supported(entry, sources, ['version', 'start', 'end', 'counter', 'signatureOf'], match?.[1])
     if (!s.sources.length) { refused.push({ what, why: 'None of its sources was really opened.' }); continue }
     const { start, end } = s.entry as { start: string | null; end: string | null }
     if (start && end && !(moment(end, 'end') > moment(start, 'start'))) { refused.push({ what, why: 'It would end before it begins.' }); continue }

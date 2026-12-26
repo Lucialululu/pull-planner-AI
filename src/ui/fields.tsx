@@ -1,12 +1,26 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 /** A row of choices of which one is active. */
 export function Choice<T extends string>({ label, value, options, onChange, hidden = false }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; hidden?: boolean }) {
   const name = useId()
+  const row = useRef<HTMLDivElement>(null)
+  const mark = useRef<HTMLElement>(null)
+  // the white block glides to the chosen one; it needs the real widths, which change with the window and the font
+  useLayoutEffect(() => {
+    const place = () => {
+      const l = row.current!.querySelector<HTMLElement>(':scope > label:has(:checked)')
+      if (l) Object.assign(mark.current!.style, { transform: `translateX(${l.offsetLeft}px)`, width: `${l.offsetWidth}px` })
+    }
+    place()
+    const o = new ResizeObserver(place)
+    for (const l of row.current!.children) o.observe(l)
+    return () => o.disconnect()
+  }, [value, options.length])
   return (
     <fieldset className="choice">
       <legend className={hidden ? 'unseen' : undefined}>{label}</legend>
-      <div>
+      <div ref={row}>
+        <i ref={mark} aria-hidden="true" />
         {options.map(([v, text]) => (
           <label key={v}>
             <input type="radio" name={name} checked={v === value} onChange={() => onChange(v)} />
