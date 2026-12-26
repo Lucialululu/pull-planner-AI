@@ -7,7 +7,9 @@
 * { box-sizing: border-box; margin: 0; }
 html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0b0807; color: #f4f2ee; font-family: 'Plain', 'Hubot'; font-stretch: 125%; -webkit-font-smoothing: antialiased; }
 .cam { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; visibility: hidden; }
-iframe { border: 0; display: block; width: 1280px; height: 720px; background: #0b0807; }
+iframe { border: 0; display: block; width: 1280px; height: 720px; background: #0b0807; transform-origin: 0 0; }
+/* a larger window, so the whole list of characters is in the picture */
+#teams iframe { width: 1440px; height: 810px; transform: scale(.88889); }
 .say { position: absolute; display: flex; white-space: pre; font-weight: 800; letter-spacing: -0.045em; line-height: 1; visibility: hidden; }
 .say.small { font-weight: 560; font-stretch: 108%; letter-spacing: -0.01em; }
 .say span { display: inline-block; }

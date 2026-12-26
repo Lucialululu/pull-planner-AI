@@ -19,7 +19,8 @@ A roster and pull adviser for *Honkai: Star Rail*, inside a spaceship you can wa
 **[Quick start](#quick-start)** · [Look around](#look-around) · [Is this one worth it?](#is-this-one-worth-it) · [In the terminal](#in-the-terminal) · [How it works](#how-it-works) · [Privacy](#privacy) · [Development](#development)
 
 <div align="center">
-  <img src="./docs/img/demo.webp" alt="Boarding the ship, warping into the lobby, flying into the control room, and opening one character after another" width="100%"/>
+  <a href="./video/out/pull-planner.mp4"><img src="./video/out/pull-planner.webp" alt="The trailer: boarding the ship, warping into the lobby, ticking off characters, putting a team together, the verdict Skip for Robin • Summeretto, and back out into space" width="100%"/></a>
+  <br/><b><a href="./video/out/pull-planner.mp4">Watch the trailer with sound</a></b>
 </div>
 
 <div align="center">
@@ -31,7 +32,7 @@ A roster and pull adviser for *Honkai: Star Rail*, inside a spaceship you can wa
 </div>
 
 > [!NOTE]
-> The characters in these pictures are invented and drawn by the program itself, for the demo. This repository contains no game art and nobody's real roster.
+> The pictures and the trailer show the app in use, with splash art from *Honkai: Star Rail*, © COGNOSPHERE. The art files themselves are not in this repository; `npm run sync` downloads them to your own computer.
 
 ## Quick start
 
@@ -59,9 +60,6 @@ npm start
 
 Open <http://127.0.0.1:4173> and press **Board**. Under **All characters**, choose **Quick add** and click everyone you own. Then fill in your jades, passes and pity under **My characters**.
 
-> [!TIP]
-> Just curious? After `npm install`, run `npm run demo` and open <http://127.0.0.1:4180>. It has invented characters, downloads nothing and does not use Claude.
-
 ## Look around
 
 <table>
@@ -83,15 +81,15 @@ Open <http://127.0.0.1:4173> and press **Board**. Under **All characters**, choo
   </tr>
   <tr>
     <td><img src="./docs/img/characters.webp" alt="All characters in a grid; the ones that are owned are in colour"/></td>
-    <td><img src="./docs/img/teams.webp" alt="Four characters fly into a new team, which is then marked as premium"/></td>
+    <td><img src="./docs/img/teams.webp" alt="Castorice, Evernight, Cyrene and Hyacine fly into a new team, which is then marked as premium"/></td>
   </tr>
   <tr>
     <td><b>Mark who you own.</b> They light up in colour. Open one to set the eidolon, light cone and build.</td>
     <td><b>Build your teams.</b> Also with characters you do not own yet. Mark a team as premium when it is the one you are saving for.</td>
   </tr>
   <tr>
-    <td><img src="./docs/img/leaks.webp" alt="Two leaks, one of low reliability and one confirmed by an announcement"/></td>
-    <td><img src="./docs/img/phone.webp" alt="The lobby, the banners and a character in a narrow window"/></td>
+    <td><img src="./docs/img/news.webp" alt="Official news in a list, each with its date and its source"/></td>
+    <td><img src="./docs/img/phone.webp" alt="The lobby, all characters, and Castorice in a narrow window"/></td>
   </tr>
   <tr>
     <td><b>Read the news.</b> Leaks have their own tab, with a source and a reliability. They never appear under Upcoming.</td>
@@ -114,7 +112,7 @@ If movement is not smooth, the app lowers its own detail. If your system asks fo
 ## Is this one worth it?
 
 <div align="center">
-  <img src="./docs/img/advice.webp" alt="Advice for an announced character: a table of odds, then the verdict Pull with a score and a confidence" width="100%"/>
+  <img src="./docs/img/advice.webp" alt="Advice about Robin • Summeretto: the verdict Skip, with a score of 30 of 100, the confidence and the reasons" width="100%"/>
 </div>
 
 Open someone under **Upcoming** and you see your odds at once: with what you have now, and with what you will have by the end of the banner. **Analyse for my account** then asks Claude whether it is a good idea.
@@ -196,7 +194,6 @@ It is built and tested on macOS. It should also run on Windows, but nobody has t
 
 ```sh
 npm run dev         # http://127.0.0.1:5173
-npm run demo        # invented data, in a temporary folder
 npm test
 npm run typecheck
 ```
@@ -205,14 +202,15 @@ npm run typecheck
 |---|---|
 | [`src/scene/`](src/scene/) | the ship, the warp and the rooms: three.js and custom shaders |
 | [`src/`](src/) | the pages, animated with GSAP |
-| [`server/`](server/) | the server, the adviser, the command line and the demo |
+| [`server/`](server/) | the server, the adviser and the command line |
 | [`shared/`](shared/) | the odds and rates, and what the server and the pages agree on |
+| [`video/`](video/) | the trailer: filmed from the app frame by frame, with generated music |
 | [`.claude/skills/hsr/`](.claude/skills/hsr/) | how Claude Code should handle your roster |
 
 ## Credits
 
 Character data and splash art come from [StarRailRes](https://github.com/Mar-7th/StarRailRes); you download them yourself. The rooms owe a lot to [basement.studio](https://basement.studio); none of their code or assets are used. The fonts are [Mona Sans and Hubot Sans](https://github.com/github/mona-sans).
 
-This is an unofficial fan project. It is not connected to HoYoverse or approved by them. *Honkai: Star Rail*, its names, characters and art belong to their owners.
+This is an unofficial fan project. It is not connected to HoYoverse or approved by them. *Honkai: Star Rail*, its names, characters and art are Copyright © COGNOSPHERE. All Rights Reserved. Characters from collaborations belong to their own owners. This project is free and earns nothing.
 
 <div align="right"><a href="#top">Back to top ↑</a></div>

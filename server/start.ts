@@ -7,7 +7,7 @@ import { Game } from './game.ts'
 import { Jobs } from './jobs.ts'
 import { Roster } from './roster.ts'
 
-/** Starts the server on this computer only. `ask` stands in for Claude, `end` tidies up after the last moment. */
+/** Starts the server on this computer only. The rest is for video/server.ts: `ask` stands in for Claude, `end` tidies up after the last moment. */
 export function start(config: Config, { name = 'Pull planner', ask, fill, end }: { name?: string; ask?: typeof askClaude; fill?: (roster: Roster) => void; end?: () => void } = {}) {
   const game = new Game(config)
   const roster = new Roster(config.database, config.backups)

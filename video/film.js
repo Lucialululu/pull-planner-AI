@@ -12,7 +12,8 @@ tl.set({}, {}, END)
 
 /* The app runs three times, so a cut never has to wait for a page. */
 const SHOTS = [[0, 'app'], [T(9, 2), 'teams'], [T(12), 'next'], [T(15), 'app']]
-const PAGES = { app: '/', teams: '/mine/teams', next: '/upcoming/sable-winterlight' }
+const PAGES = { app: '/', teams: '/mine/teams', next: '/upcoming/robin-summeretto' }
+const SCALE = { app: 1, teams: 1280 / 1440, next: 1 } // as in film.html
 const win = (name) => $(`#${name} iframe`).contentWindow
 const shotAt = (t) => SHOTS.findLast(([from]) => from <= t + 1e-6)[1]
 const one = (name, s) => win(name).document.querySelector(s)
@@ -104,15 +105,15 @@ function view() {
 const toPage = ([x, y]) => { const v = view(); return { x: 960 + (x - v.x) * v.s, y: 540 + (y - v.y) * v.s } }
 
 /* ---------- The mouse. Points are [time, x, y] or [time, selector] in page pixels ---------- */
-const SWEEP = [0, 1, 2, 3, 4, 9, 8] // along the first row and back on the second
+const SWEEP = [0, 1, 3, 4, 9, 7, 5] // the ones I own: along the first row and back on the second
 const card = (i) => `.grid > li:nth-child(${i + 1}) button`
-const TEAM_OF = [5, 8, 1, 10] // places in the list, for four different colours
-const pick = (n) => `.picker-list > li:nth-child(${n}) button`
+const TEAM_OF = ['Castorice', 'Evernight', 'Cyrene', 'Hyacine']
+const pick = (name) => `.picker-list button[aria-label^="${name},"]`
 const PATH = [
   [0, 420, 520], [2, 760, 420], [T(1, 3), 900, 380], [BOARD - 0.25, '.lead'], [BOARD, '.lead'], [T(3), 760, 400], [DROP, 700, 420],
   [T(4, 1), 800, 500], [T(4, 2), 806, 494], [DOOR - 0.2, 307, 390], [DOOR, 307, 390], [DOOR + 0.8, 520, 380], [T(6), 700, 430], [T(6, 2.4), '.box-button.lead'], [T(6, 3), '.box-button.lead'],
   ...Array.from({ length: ADDS }, (_, i) => [ADD + i * BEAT / 2, card(SWEEP[i])]),
-  [OPEN - 0.12, card(2)], [OPEN, card(2)], [OPEN + 0.9, 900, 420], [T(9, 1.9), 760, 380],
+  [OPEN - 0.12, card(1)], [OPEN, card(1)], [OPEN + 0.9, 900, 420], [T(9, 1.9), 760, 380],
   [TEAM, 900, 300], [T(10) - 0.2, '.box-button.lead'], [T(10), '.box-button.lead'],
   [T(10, 2), pick(TEAM_OF[0])], [T(10, 3), pick(TEAM_OF[1])], [T(11), pick(TEAM_OF[2])], [T(11, 1), pick(TEAM_OF[3])],
   [T(11, 2.7), '.team .switch'], [T(11, 3), '.team .switch'], [T(12) - 0.05, 560, 420],
@@ -125,7 +126,7 @@ function place(p, shot) {
   if (typeof p[1] !== 'string') return p.slice(1)
   const r = one(shot, p[1])?.getBoundingClientRect()
   // what was clicked may be gone by now: the mouse stays where it was
-  if (r) last.set(p, [r.left + r.width / 2, r.top + Math.min(r.height / 2, 90)])
+  if (r) last.set(p, [r.left + r.width / 2, r.top + Math.min(r.height / 2, 90)].map((v) => v * SCALE[shot]))
   else if (!last.has(p)) throw new Error(`${p[0].toFixed(2)}: nothing fits ${p[1]}`)
   return last.get(p)
 }
@@ -158,14 +159,21 @@ function script() {
   at(0, () => hold('app', true)); at(T(1, 3.2), () => hold('app', false))
   scroll('app', T(5, 3.5), 1.0, () => topOf('app', '.tools', 80))
   at(ADD + (ADDS - 0.6) * BEAT / 2, () => one('app', '.box-button.lead').click()) // quick add off again
-  ;[[T(8, 2), 'Right'], [T(8, 3), 'Right'], [T(9), 'Down'], [T(9, 1), 'Left']].forEach(([t, way]) => at(t, () => press('app', `Arrow${way}`)))
+  ;[[T(8, 2), 'Left'], [T(8, 3), 'Down'], [T(9), 'Down'], [T(9, 1), 'Left']].forEach(([t, way]) => at(t, () => press('app', `Arrow${way}`)))
+  at(T(9, 2), () => own(true))
   at(T(10), () => press('app', 'Escape'))
   at(T(11), () => { go('/'); win('app').scrollTo(0, 0) })
   scroll('teams', TEAM + 0.1, 0.7, () => topOf('teams', 'h1', 100))
+  // the last one is further down in the list
+  const list = () => one('teams', '.picker-list'), from = T(11, 0.15), n = Math.round(0.6 * BEAT * FPS)
+  let way = 0
+  at(from, () => { const l = list().getBoundingClientRect(), c = one('teams', pick(TEAM_OF[3])).closest('li').getBoundingClientRect(); way = Math.max(0, c.bottom - l.bottom + 12) })
+  for (let i = 1; i <= n; i++) at(from + i / FPS, () => { list().scrollTop = way * gsap.parseEase('power2.inOut')(i / n) })
   scroll('next', T(12, 2), 0.9, () => topOf('next', '.advice', 84))
   scroll('next', T(13, 2.8), 0.62, () => topOf('next', '.ask', 90))
   // the answer waits for its beat
-  at(VERDICT, async () => { while ((await (await fetch('/api/update')).json()).job.state === 'running') await rest(100); release() })
+  at(VERDICT - 1 / FPS, async () => { while ((await (await fetch('/api/update')).json()).job.state === 'running') await rest(100); release() })
+  at(VERDICT, () => win('next').scrollTo(0, topOf('next', '.ask', 90)))
   // from room to room without the flight: the camera is there at once
   ;[[ROOMS, '/upcoming'], [T(15, 2), '/news'], [T(16), '/mine'], [T(16, 2), '/']].forEach(([t, path]) => { at(t - 3 / FPS, () => go(path)); at(t, () => press('app', 'Escape')) })
   at(LEAVE + 1.2, () => hold('app', true))
@@ -185,28 +193,36 @@ function network(w) {
     waiting++
     try {
       const r = await real(url, init), text = await r.text()
-      const body = method === 'POST' && url.startsWith('/api/advice') ? text.replace(/"started":"[^"]+"/, `"started":"${new w.Date(w.Date.now()).toISOString()}"`) : text.replaceAll('This answer is part of the demo. ', '')
+      const body = method === 'POST' && url.startsWith('/api/advice') ? text.replace(/"started":"[^"]+"/, `"started":"${new w.Date(w.Date.now()).toISOString()}"`) : text
       return new w.Response(body, { status: r.status, headers: r.headers })
     } finally { waiting-- }
   }
 }
+/** Those who are ticked off in the film, and are back afterwards for the teams and the advice. */
+let away = []
+const own = (owned) => Promise.all(away.map((id) => fetch(`/api/roster/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ owned }) })))
 window.__film = {
   frames: Math.round(END * FPS), cues,
   async ready() {
     await Promise.all(['800 100px Hubot', '560 40px Hubot', '800 100px Plain'].map((f) => document.fonts.load(f)))
     const names = Object.keys(PAGES)
-    // the first ones in the grid are not ticked off yet
+    const step = async (list, n, ms) => { for (let i = 0; i < n; i++) { for (const x of list) win(x).__clock?.step(1000 / FPS); await rest(ms) } }
+    // the two that are inside already load first, with everybody I own
+    for (const n of ['teams', 'next']) $(`#${n} iframe`).src = PAGES[n]
+    await step(['teams', 'next'], 80, 60)
+    // then the first ones in the grid are not ticked off yet, for as long as the grid is seen
     const state = await (await fetch('/api/state')).json()
     const age = (c) => (c.release === null ? Infinity : c.release.split('.').reduce((n, x) => n * 100 + Number(x), 0))
     const order = [...state.characters].sort((a, b) => (age(b) === age(a) ? 0 : age(b) - age(a)) || a.name.localeCompare(b.name))
-    for (const c of order.slice(0, 14)) await fetch(`/api/roster/${c.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ owned: false }) })
-    // the one that starts outside goes first: the others leave a note that somebody is on board already
+    away = order.slice(0, 10).filter((c) => state.roster[c.id]?.owned).map((c) => c.id)
+    await own(false)
+    // the one that starts outside must not find the note that somebody is on board already
+    sessionStorage.removeItem('arrived')
     $('#app iframe').src = PAGES.app
-    for (let i = 0; i < 200 && !win('app').stage; i++) { win('app').__clock?.step(1000 / FPS); await rest(50) }
+    await step(['app'], 40, 60)
     if (win('app').stage?.useStage.getState().place !== 'ship') throw new Error('The film has to start outside')
-    for (const n of names.slice(1)) $(`#${n} iframe`).src = PAGES[n]
     // let every page load and settle on its own clock
-    for (let i = 0; i < 320; i++) { for (const n of names) win(n).__clock?.step(1000 / FPS); await rest(i < 80 ? 60 : 12) }
+    await step(names, 280, 12)
     for (const n of names) {
       const w = win(n)
       if (!w.document.querySelector('canvas')) throw new Error(`No 3D scene in ${n}`)

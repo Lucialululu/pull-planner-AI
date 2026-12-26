@@ -211,7 +211,7 @@ for c in json.load(open(sys.argv[1])):
     elif name == 'cut': before(t, 0.5, 0.45); put(fx, t, thud(), 0.5)
     elif name == 'add': put(fx, t, tick(), 0.5); echo(fx, t, bell(UP[v], 0.5), 0.22, 0.12 * (v - 3), 1)
     elif name == 'open': before(t, 0.5, 0.35); put(fx, t, thud(), 0.6); echo(fx, t, bell(85, 0.9), 0.2, 0.3, 2)
-    elif name == 'flip': put(fx, t, slide(), 0.5, [-0.4, -0.4, 0, 0.4][v]); put(fx, t, tick(), 0.6)
+    elif name == 'flip': put(fx, t, slide(), 0.5, [0.4, 0, 0, 0.4][v]); put(fx, t, tick(), 0.6)
     elif name == 'pick': put(fx, t, tick(), 0.7); put(fx, t + 0.12, slide(0.42), 0.3, 0.2 * (v - 1.5))
     elif name == 'land': put(fx, t, thud(), 0.55, 0.25 * (v - 1.5)); put(fx, t, bell([73, 75, 80, 84][v], 0.6), 0.2, 0.25 * (v - 1.5))
     elif name == 'premium':

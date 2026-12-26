@@ -1,6 +1,6 @@
 #!/bin/sh
 # Films the app and builds out/pull-planner.mp4 and out/pull-planner.webp.
-# Needs Google Chrome, Node 23.6+, uv and node_modules. Uses the demo only: invented characters, no roster, no Claude.
+# Needs Google Chrome, Node 23.6+, uv, node_modules and the data in data/. It works on a copy of it and does not ask Claude.
 set -e
 cd "$(dirname "$0")"
 mkdir -p out

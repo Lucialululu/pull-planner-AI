@@ -6,7 +6,7 @@ import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 
-const PAGES = 5198, DEMO = 5199
+const PAGES = 5198, APP = 5199
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..')
 const arg = (k, d) => Number(process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=')[1] ?? d)
@@ -16,16 +16,16 @@ rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true 
 process.chdir(root)
 const pause = (ms) => new Promise((r) => setTimeout(r, ms))
 
-// The film only ever sees the demo: invented characters in a temporary folder, never the real roster.
-const demo = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/demo.ts'], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PORT: String(DEMO) } })
+// The film works on a copy of the roster in a temporary folder, never on the real one.
+const app = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'video/server.ts'], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PORT: String(APP) } })
 await new Promise((ok, no) => {
   let said = ''
-  demo.stdout.on('data', (d) => { said += d; if (said.includes('is running')) ok() })
-  demo.on('exit', () => no(new Error(`The demo did not start: ${said}`)))
+  app.stdout.on('data', (d) => { said += d; if (said.includes('is running')) ok() })
+  app.on('exit', () => no(new Error(`The server did not start: ${said}`)))
 })
 const server = await createServer({
   root, configFile: join(root, 'vite.config.ts'), cacheDir: join(here, '.vite'), logLevel: 'error',
-  server: { port: PAGES, strictPort: true, hmr: false, proxy: { '/api': { target: `http://127.0.0.1:${DEMO}`, changeOrigin: false } } },
+  server: { port: PAGES, strictPort: true, hmr: false, proxy: { '/api': { target: `http://127.0.0.1:${APP}`, changeOrigin: false } } },
   plugins: [{ name: 'film', configureServer(s) {
     s.middlewares.use('/film', (req, res) => {
       const f = req.url.split('?')[0]
@@ -41,7 +41,7 @@ const chrome = spawn(process.env.CHROME ?? '/Applications/Google Chrome.app/Cont
   '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--hide-scrollbars', '--mute-audio', '--no-first-run',
   '--use-angle=metal', '--window-size=1920,1080', '--force-color-profile=srgb', '--disable-background-timer-throttling', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
 const stop = async (code) => {
-  chrome.kill(); demo.kill('SIGTERM')
+  chrome.kill(); app.kill('SIGTERM')
   await server.close(); await pause(500)
   rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
   process.exit(code)
