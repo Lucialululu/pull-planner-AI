@@ -1,6 +1,6 @@
 import { Leva, useControls } from 'leva'
 import { wake } from '../state/stage'
-import { config, configMeta } from './scene.config'
+import { config } from './scene.config'
 
 type Section = Record<string, unknown>
 
@@ -16,7 +16,7 @@ function Folder({ name }: { name: keyof typeof config }) {
           return [key, {
             value,
             ...(typeof value === 'number' ? { step: size >= 10 ? 0.1 : size >= 0.1 ? 0.01 : 0.0005 } : {}),
-            onChange: (v: unknown) => { section[key] = v; configMeta.version++; wake.invalidate() },
+            onChange: (v: unknown) => { section[key] = v; wake.invalidate() },
             transient: true,
           }]
         }),

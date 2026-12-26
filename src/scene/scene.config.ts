@@ -1,9 +1,8 @@
 /**
  * Every visual constant lives here. The dev-only panel changes this object in
- * place and bumps `configMeta.version`; frame loops read from it directly.
+ * place; frame loops read from it directly.
  * Lengths are metres in the rooms and arbitrary units for the ship.
  */
-export type Vec3 = [number, number, number]
 
 export const config = {
   lines: {
@@ -79,6 +78,7 @@ export const config = {
     glassAwake: 1.25,
     ember: 0.8, // light strips
     emberAwake: 1.25,
+    mark: 0.42, // the hatched doorway under the mouse, relative to other lines
     cone: 0.34, // beams under lamps
     glow: 0.1, // light on the floor in front of each doorway
     glowAwake: 0.75,
@@ -91,30 +91,30 @@ export const config = {
    * Home is measured in the lobby, the others from the doorway of their room. `aspect` is the shape
    * the view is composed for; narrower windows see a wider angle.
    */
-  home: { x: 0.9, y: 4.8, z: 17.2, targetX: -0.1, targetY: 3.95, targetZ: -10, fov: 40, aspect: 1.85, near: 16, far: 50, drift: 0.6 },
-  upcoming: { x: -1.6, y: 2.0, z: -0.3, targetX: 1.3, targetY: 2.75, targetZ: -9.6, fov: 52, aspect: 1.85, near: 7, far: 24, drift: 0.35 },
-  news: { x: -0.5, y: 1.8, z: -0.3, targetX: -0.5, targetY: 1.78, targetZ: -9, fov: 47, aspect: 1.95, near: 5, far: 15, drift: 0.3 },
-  archive: { x: -1.3, y: 1.95, z: -0.4, targetX: -1.3, targetY: 2.0, targetZ: -9, fov: 47, aspect: 1.85, near: 5, far: 15, drift: 0.3 },
-  quarters: { x: 0.35, y: 1.75, z: 0.2, targetX: 0.35, targetY: 1.6, targetZ: -7, fov: 51, aspect: 1.95, near: 5, far: 13, drift: 0.25 },
+  home: { x: 0.9, y: 2.3, z: 17.2, targetX: -0.1, targetY: 7.1, targetZ: -10, fov: 48, aspect: 1.85, near: 16, far: 50, drift: 0.6 },
+  upcoming: { x: -6.9, y: 2.0, z: -12, targetX: 1.2, targetY: 3.0, targetZ: -10.5, fov: 57, aspect: 1.85, near: 7, far: 30, drift: 0.35 },
+  news: { x: 1.7, y: 1.8, z: -0.3, targetX: 0.8, targetY: 1.85, targetZ: -8.8, fov: 55, aspect: 1.95, near: 5, far: 24, drift: 0.3 },
+  archive: { x: 0.75, y: 2.35, z: 0.1, targetX: 0.35, targetY: 2.05, targetZ: -9, fov: 57, aspect: 1.85, near: 5, far: 24, drift: 0.3 },
+  quarters: { x: 0.6, y: 1.75, z: 0.4, targetX: 1.6, targetY: 1.8, targetZ: -8.6, fov: 56, aspect: 1.95, near: 5, far: 24, drift: 0.25 },
   jump: {
-    charge: 0.4, // seconds
-    leave: 0.62, // the ship shoots away, part of the run
-    run: 1.4,
-    arrive: 0.7,
+    charge: 0.55, // seconds
+    leave: 0.7, // the ship shoots away, part of the run
+    run: 2.1,
+    arrive: 1.35,
     pull: 2.2, // how far the camera pulls back while charging
     shake: 0.0011,
-    speed: 62, // units per second at full speed
-    streak: 13, // length of a star at full speed
-    fov: 92,
-    radius: 3.2,
-    rings: 5, // distance between two rings
-    ringTone: 0.8,
-    glow: 1.3, // cosmos on the walls
-    bend: 7,
+    speed: 95, // units per second at full speed
+    streak: 52, // length of a light line at full speed
+    fov: 100,
+    rush: 138, // the widest view, at the end of the run
+    twist: 1.5, // how far the lines wind around the way, in radians
+    haze: 1.15, // cosmos dragged along behind the lines
+    smear: 0.5, // how far a picture is drawn out from its middle
+    roll: 0.5, // the lobby turns upright as it comes in, in radians
   },
   motion: {
-    fly: 1.35, // seconds from the lobby through a doorway
-    door: 1, // seconds back to the lobby through the door of a room
+    fly: 1.9, // seconds from the lobby through a doorway, and back
+    cross: 2.8, // seconds from one room to another, by way of the lobby
     driftX: 0.55, // camera movement with the mouse
     driftY: 0.28,
     damping: 2.6, // higher follows faster
@@ -125,5 +125,3 @@ export const config = {
     magnetReach: 44, // pixels
   },
 }
-
-export const configMeta = { version: 0 }

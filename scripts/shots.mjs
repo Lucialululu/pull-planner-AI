@@ -40,7 +40,7 @@ if (want('ship')) {
   await shot(p, 'ship-awake')
   await p.close()
 }
-for (const [name, path] of [['room', '?inside'], ['upcoming', 'upcoming'], ['news', 'news/official'], ['archive', 'characters'], ['quarters', 'mine']]) if (want('rooms') || want(name)) {
+for (const [name, path] of [['lobby', '?inside'], ['upcoming', 'upcoming'], ['news', 'news/official'], ['office', 'characters'], ['quarters', 'mine']]) if (want('rooms') || want(name)) {
   const p = await open(path)
   await shot(p, name)
   await p.close()
@@ -50,13 +50,13 @@ if (want('jump')) {
   const p = await open('')
   await p.getByRole('button', { name: 'Board' }).click()
   const start = Date.now()
-  for (const t of [0.3, 0.7, 0.95, 1.2, 1.6, 1.95, 2.15, 2.35, 3.4]) {
+  for (const t of [0.4, 0.95, 1.2, 1.6, 2.2, 2.8, 3.1, 3.4, 4.6]) {
     await p.waitForTimeout(Math.max(0, t * 1000 - (Date.now() - start)))
     await shot(p, `jump-${t}`)
   }
   await p.close()
 }
-if (want('small')) for (const [q, n] of [['', 'ship'], ['?inside', 'room'], ['characters', 'archive']]) {
+if (want('small')) for (const [q, n] of [['', 'ship'], ['?inside', 'lobby'], ['characters', 'office']]) {
   const p = await open(q, { width: 430, height: 860 })
   await shot(p, `small-${n}`)
   await p.close()

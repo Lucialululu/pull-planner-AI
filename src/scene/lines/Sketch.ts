@@ -39,9 +39,26 @@ export class Sketch {
   private style: number[] = []
   private panes = new Map<string, number[]>()
   private stack = [new THREE.Matrix4()]
+  private bend: { to: THREE.Matrix4; back: THREE.Matrix4; fn: (v: THREE.Vector3) => void } | null = null
 
   private get m() {
     return this.stack[this.stack.length - 1]
+  }
+
+  /** Where a point ends up, after moving, turning and bending. */
+  private put(v: THREE.Vector3) {
+    v.applyMatrix4(this.m)
+    if (!this.bend) return v
+    this.bend.fn(v.applyMatrix4(this.bend.back))
+    return v.applyMatrix4(this.bend.to)
+  }
+
+  /** Everything `draw` adds is bent: `fn` moves each point, in the coordinates of the place where this is called. */
+  bent(fn: (v: THREE.Vector3) => void, draw: () => void) {
+    this.bend = { to: this.m.clone(), back: this.m.clone().invert(), fn }
+    draw()
+    this.bend = null
+    return this
   }
 
   /** Draws `fn` moved, turned (radians) and scaled. */
@@ -69,7 +86,7 @@ export class Sketch {
     const pos = g.getAttribute('position')
     const v = new THREE.Vector3()
     const pts: THREE.Vector3[] = []
-    for (let i = 0; i < pos.count; i++) pts.push(v.fromBufferAttribute(pos, i).applyMatrix4(this.m).clone())
+    for (let i = 0; i < pos.count; i++) pts.push(this.put(v.fromBufferAttribute(pos, i)).clone())
     const mirrored = this.m.determinant() < 0
     const key = (p: THREE.Vector3) => `${Math.round(p.x * 2e4)},${Math.round(p.y * 2e4)},${Math.round(p.z * 2e4)}`
     const edges = new Map<string, { a: THREE.Vector3; b: THREE.Vector3; n: THREE.Vector3[] }>()
@@ -122,7 +139,7 @@ export class Sketch {
 
   /** A free line through points: seams, cables, markings. */
   line(points: (P | THREE.Vector3)[], weight: Weight = 'detail', closed = false) {
-    const p = points.map((q) => (q instanceof THREE.Vector3 ? q.clone() : new THREE.Vector3(...q)).applyMatrix4(this.m))
+    const p = points.map((q) => this.put(q instanceof THREE.Vector3 ? q.clone() : new THREE.Vector3(...q)))
     const up = new THREE.Vector3(0, 1, 0)
     for (let i = 0; i + 1 < p.length + (closed ? 1 : 0); i++) this.push(p[i], p[(i + 1) % p.length], up, up, W[weight], ALWAYS)
     return this
@@ -138,16 +155,6 @@ export class Sketch {
       pts.push([Math.sin(a) * r, y, Math.cos(a) * r])
     }
     return this.line(pts, weight, full)
-  }
-
-  /** A slack cable between two points. */
-  cable(a: P, b: P, sag = 0.2, weight: Weight = 'detail', n = 18) {
-    const pts: P[] = []
-    for (let i = 0; i <= n; i++) {
-      const t = i / n
-      pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t])
-    }
-    return this.line(pts, weight)
   }
 
   box(w: number, h: number, d: number, o?: Solid) {
@@ -230,7 +237,7 @@ export class Sketch {
     const pos = g.getAttribute('position')
     const v = new THREE.Vector3()
     const list = this.panes.get(name) ?? []
-    for (let i = 0; i < pos.count; i++) list.push(...v.fromBufferAttribute(pos, i).applyMatrix4(this.m).toArray())
+    for (let i = 0; i < pos.count; i++) list.push(...this.put(v.fromBufferAttribute(pos, i)).toArray())
     this.panes.set(name, list)
     return this
   }

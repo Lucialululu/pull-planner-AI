@@ -33,12 +33,16 @@ function useScroll() {
   const spot = spotOf(pathname)
   const further = pathname === '/update' || /^\/upcoming\/./.test(pathname)
   const latest = useRef({ page: '', spot: 0 })
+  const veil = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const before = latest.current
     // whoever moves between the pages of one room has seen its scene
     const start = canDraw && (further || (spot && spot === before.spot)) ? pageTop() : 0
+    const from = window.scrollY
     if (how === 'POP' && before.page) window.scrollTo(0, places.get(key) ?? start)
     else if (how === 'POP') { if (further && !window.scrollY) window.scrollTo(0, start) } else if (before.page !== page) window.scrollTo(0, start)
+    // from the middle of a page into a scene: the scene comes up out of the dark of the page
+    if (from - window.scrollY > window.innerHeight / 3) veil.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, easing: 'ease-in-out' })
     latest.current = { page, spot }
     const keep = () => void places.set(key, window.scrollY)
     keep()
@@ -52,6 +56,14 @@ function useScroll() {
     window.addEventListener('pagehide', leave)
     return () => window.removeEventListener('pagehide', leave)
   }, [])
+  return veil
+}
+
+/** Leads down to the page. While the camera is on its way it steps back. */
+function Down() {
+  const spot = spotOf(useLocation().pathname)
+  const here = useStage((s) => s.settled)
+  return <div className="down" data-here={here}><button type="button" className="box-button cut lead" onClick={scrollToPage}>{BELOW[spot]}</button></div>
 }
 
 function Missing() {
@@ -71,7 +83,7 @@ export function App() {
 
   // the camera follows the address
   useEffect(() => show(pathname), [pathname])
-  useScroll()
+  const veil = useScroll()
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const { jumping, settled } = useStage.getState()
@@ -84,7 +96,7 @@ export function App() {
   }, [])
 
   return (
-    <div className="app" data-place={place} data-jumping={jumping} data-flat={!canDraw} data-pointing={hover !== null} onPointerDownCapture={skip}>
+    <div className="app" data-place={place} data-jumping={jumping} data-flat={!canDraw} data-pointing={hover !== null} onPointerDownCapture={() => skip(false)}>
       {canDraw && <Stage />}
       {study === null && (
         <>
@@ -96,9 +108,7 @@ export function App() {
             <NavLink to="/mine">My characters</NavLink>
             <JobNote />
           </nav>
-          {canDraw && place === 'inside' && !jumping && (
-            <div className="down"><button type="button" className="box-button cut lead" onClick={scrollToPage}>{BELOW[spotOf(pathname)]}</button></div>
-          )}
+          {canDraw && place === 'inside' && !jumping && <Down />}
           <Routes>
             <Route path="/" element={<Home drawn={canDraw} />} />
             <Route path="/characters/:id?" element={<Characters />} />
@@ -114,6 +124,7 @@ export function App() {
           {problem && status === 'ready' && (
             <div className="problem" role="alert"><p>{problem}</p><button type="button" className="text-button" onClick={useRoster.getState().dismiss}>Dismiss</button></div>
           )}
+          <div ref={veil} className="veil" aria-hidden="true" />
           <Cursor />
         </>
       )}

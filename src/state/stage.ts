@@ -36,11 +36,11 @@ type Stage = {
 // Everything in these objects changes every frame while something moves, so it is not React state.
 
 /** The crossfade in progress. The view only matters inside. */
-export const fade: { from: PlaceName | null; view: View; t: number; /** the old view walks towards the door */ door: boolean } = { from: null, view: viewOf('/'), t: 1, door: false }
+export const fade: { from: PlaceName | null; view: View; t: number } = { from: null, view: viewOf('/'), t: 1 }
 /** The camera on its way to the current view. `start` asks the scene to remember where it was. */
 export const flight = { t: 1, start: false }
 /** The jump. The numbers run from 0 to 1. */
-export const jump = { mode: null as null | 'charge' | 'leave' | 'tunnel' | 'arrive', charge: 0, leave: 0, speed: 0, walls: 0, bend: 0, open: 0 }
+export const jump = { mode: null as null | 'charge' | 'leave' | 'tunnel' | 'arrive', charge: 0, leave: 0, speed: 0, rush: 0, twist: 0, open: 0 }
 /** Asks for a frame when the scene is resting. */
 export const wake = { invalidate: () => {} }
 
@@ -60,9 +60,9 @@ export const useStage = create<Stage>((set, get) => ({
   },
 }))
 
-function startFade(from: PlaceName, view: View, duration: number, door = false) {
+function startFade(from: PlaceName, view: View, duration: number) {
   fadeTween?.kill()
-  Object.assign(fade, { from, view, t: 0, door })
+  Object.assign(fade, { from, view, t: 0 })
   useStage.setState({ settled: false })
   fadeTween = gsap.to(fade, {
     t: 1,
@@ -80,27 +80,21 @@ function rest() {
 
 // ---------------------------------------------------------------- moving about inside
 
-let throughDoor = false
-/** The next way to the lobby leads through the door of the room, and not back the way I came. */
-export const takeDoor = () => void (throughDoor = true)
-
 /** The scene follows the address. */
 export function show(path: string) {
-  const door = throughDoor && !still.matches
-  throughDoor = false
   const view = viewOf(path)
-  const { place, view: old, settled } = useStage.getState()
+  const { place, view: old } = useStage.getState()
   if (view.spot === old.spot && view.page === old.page) return
   if (jump.mode) endJump()
   moving?.kill()
-  // between the lobby and a room the camera flies through the doorway; from room to room the picture changes over
-  if (place === 'inside' && settled && !door && !still.matches && (!view.spot || !old.spot || view.spot === old.spot)) {
+  // the rooms and the lobby are one building: the camera goes there from wherever it is, also halfway to somewhere else
+  if (place === 'inside' && !fade.from && !still.matches) {
     Object.assign(flight, { t: 0, start: true })
     useStage.setState({ view, hover: null, settled: false })
-    moving = gsap.to(flight, { t: 1, duration: config.motion.fly, ease: 'power3.inOut', onUpdate: () => wake.invalidate(), onComplete: rest })
+    moving = gsap.to(flight, { t: 1, duration: view.spot && old.spot ? config.motion.cross : config.motion.fly, ease: 'sine.inOut', onUpdate: () => wake.invalidate(), onComplete: rest })
   } else {
     flight.t = 1
-    startFade(place, old, still.matches ? 0.3 : door ? config.motion.door : place === 'inside' ? 0.55 : config.motion.crossfade, door)
+    startFade(place, old, still.matches ? 0.3 : config.motion.crossfade)
     arrived()
     useStage.setState({ place: 'inside', view, hover: null })
   }
@@ -134,17 +128,17 @@ export function board() {
     return useStage.setState({ place: 'inside', hover: null })
   }
   const c = config.jump
-  Object.assign(jump, { mode: 'charge', charge: 0, leave: 0, speed: 0, walls: 0, bend: 0, open: 0 })
+  Object.assign(jump, { mode: 'charge', charge: 0, leave: 0, speed: 0, rush: 0, twist: 0, open: 0 })
   useStage.setState({ jumping: true, settled: false, hover: null })
   moving = gsap.timeline()
     .to(jump, { charge: 1, duration: c.charge, ease: 'power2.out' })
     .call(() => void (jump.mode = 'leave'))
     .to(jump, { leave: 1, duration: c.leave, ease: 'power1.in' }, c.charge)
-    .to(jump, { speed: 1, duration: 0.85, ease: 'power2.in' }, c.charge)
-    .to(jump, { walls: 1, duration: 0.6, ease: 'sine.inOut' }, c.charge + 0.3)
-    // the tunnel winds, then straightens so its end lies right ahead
-    .to(jump, { bend: 1, duration: 0.5, ease: 'sine.inOut' }, c.charge + 0.35)
-    .to(jump, { bend: 0, duration: 0.5, ease: 'sine.inOut' }, c.charge + c.run - 0.5)
+    .to(jump, { speed: 1, duration: 1, ease: 'power2.in' }, c.charge)
+    // the lines wind up one way, swing over to the other, and the view rushes in
+    .to(jump, { twist: 1, duration: 0.95, ease: 'sine.inOut' }, c.charge + 0.15)
+    .to(jump, { twist: -0.8, duration: c.run - 1.1, ease: 'sine.inOut' }, c.charge + 1.1)
+    .to(jump, { rush: 1, duration: c.run - 0.5, ease: 'power2.in' }, c.charge + 0.5)
     .call(() => void (jump.mode = 'tunnel'), [], c.charge + c.leave)
     // if the room is not ready the tunnel simply runs on
     .call(() => { if (ready) arrive(); else whenReady = arrive }, [], c.charge + c.run)
@@ -157,7 +151,8 @@ function arrive() {
   useStage.setState({ place: 'inside' })
   moving = gsap.timeline({ onComplete: endJump })
     .to(jump, { open: 1, duration: config.jump.arrive, ease: 'none' })
-    .to(jump, { speed: 0.04, duration: config.jump.arrive, ease: 'power2.out' }, 0)
+    .to(jump, { speed: 0, duration: config.jump.arrive, ease: 'sine.in' }, 0)
+    .to(jump, { twist: 0, duration: config.jump.arrive, ease: 'sine.inOut' }, 0)
 }
 
 function endJump() {
@@ -168,8 +163,9 @@ function endJump() {
   rest()
 }
 
-/** A click, Enter or Escape finishes whatever is moving. */
-export function skip() {
+/** Escape finishes whatever is moving; a click or Enter only the jump, so that a click on the way to a room can lead elsewhere. */
+export function skip(all = true) {
+  if (!all && !jump.mode) return
   if (jump.mode) {
     if (!ready) return
     const from = jump.mode === 'charge' || jump.mode === 'leave' ? 'ship' : 'tunnel'

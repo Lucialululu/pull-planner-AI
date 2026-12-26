@@ -99,9 +99,12 @@ h1 {
 .outside-view { position: absolute; right: var(--side); top: calc(var(--hero) - 64px); }
 
 /* on the scene: the way down to the page */
-.down { position: absolute; z-index: 2; left: 50%; top: calc(var(--hero) - 72px); transform: translateX(-50%); animation: appear 0.4s 0.3s both; }
+.down { position: absolute; z-index: 2; left: 50%; top: calc(var(--hero) - 72px); transform: translateX(-50%); }
 .down button { font-family: var(--display); font-weight: 750; font-stretch: 125%; letter-spacing: -0.02em; white-space: nowrap; }
-@keyframes appear { from { opacity: 0; } }
+/* both step back while the camera is on its way */
+.down, .outside-view { transition: opacity 0.35s; }
+.down[data-here='false'], .outside-view[data-here='false'] { opacity: 0; transition-duration: 0.15s; }
+.veil { position: fixed; z-index: 1; inset: var(--nav) 0 0; background: var(--ground); opacity: 0; pointer-events: none; }
 /* in a tall window the text already shows below the scene */
 @media (max-aspect-ratio: 3/4) { .down { display: none; } }
 
@@ -400,7 +403,7 @@ a.box-button { display: inline-flex; align-items: center; text-decoration: none;
 .cursor[data-shown='true'] { opacity: 1; }
 .cursor::before { content: ''; position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 50%; transition: transform 0.18s ease-out; }
 .cursor[data-open='true']::before { transform: scale(0.4); }
-.cursor::after { content: attr(data-word); position: absolute; left: 14px; top: 12px; padding: 0.15rem 0.6rem; background: var(--ink); color: #000; font-size: 0.85rem; font-weight: 700; opacity: 0; transform: translate(-6px, -4px); transition: opacity 0.12s, transform 0.18s ease-out; }
+.cursor::after { content: attr(data-word); position: absolute; left: 14px; top: 12px; padding: 0.15rem 0.6rem; background: var(--ink); color: #000; white-space: nowrap; font-size: 0.85rem; font-weight: 700; opacity: 0; transform: translate(-6px, -4px); transition: opacity 0.12s, transform 0.18s ease-out; }
 .cursor[data-open='true']::after { opacity: 1; transform: none; }
 
 @media (max-width: 900px) {

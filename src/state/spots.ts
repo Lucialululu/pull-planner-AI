@@ -5,7 +5,6 @@ export const SPOTS = [
   { id: 'archive', name: 'All characters', line: 'Everyone you can play, mine in colour.', path: '/characters' },
   { id: 'quarters', name: 'My characters', line: 'Who I own, and what I have saved for the next one.', path: '/mine' },
 ] as const
-export type SpotId = (typeof SPOTS)[number]['id']
 
 /** Where the camera stands: 0 is the lobby, 1 to 4 a room. */
 export const spotOf = (pathname: string) => SPOTS.findIndex((s) => s.path.split('/')[1] === pathname.split('/')[1].replace('update', 'news')) + 1

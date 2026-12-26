@@ -48,12 +48,13 @@ function Outside({ shown }: { shown: boolean }) {
 /** The lobby fills the window; the names are on its walls. With the keyboard the same ways appear as links. */
 function Inside({ shown }: { shown: boolean }) {
   const { point } = useStage.getState()
+  const here = useStage((s) => s.settled)
   return (
     <section className="layer inside" data-shown={shown} inert={!shown} aria-label="Inside the ship">
       {SPOTS.map((s) => (
         <Link key={s.id} to={s.path} className="way" onFocus={() => point(s.id)} onBlur={() => point(null)}>{s.name}</Link>
       ))}
-      <button type="button" className="outside-view text-button" onClick={() => { window.scrollTo({ top: 0 }); goOutside() }}>Outside view</button>
+      <button type="button" className="outside-view text-button" data-here={here} onClick={() => { window.scrollTo({ top: 0 }); goOutside() }}>Outside view</button>
     </section>
   )
 }

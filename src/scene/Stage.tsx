@@ -4,37 +4,39 @@ import * as THREE from 'three'
 import { mouse, still } from '../state/input'
 import { pageTop } from '../state/spots'
 import { fade, flight, insideReady, jump, useStage, wake, type PlaceName, type View } from '../state/stage'
-import { jumpHole, Tunnel } from './jump/Tunnel'
+import { Tunnel } from './jump/Tunnel'
 import { places, type Frame } from './place'
 import { Deck } from './deck/Deck'
 import { config } from './scene.config'
 import { Ship } from './ship/Ship'
 
 /**
- * Joins two finished pictures. A crossfade mixes them; during the jump the
- * second one shines through the first, or opens up in the middle of it.
+ * Joins two finished pictures. A crossfade mixes them. During the jump the first is
+ * drawn out from its middle, as if it rushed past, and the light lines run over it.
  */
 function makeMixer() {
   const target = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
   const a = target()
   const b = target()
   const material = new THREE.ShaderMaterial({
-    uniforms: { uA: { value: a.texture }, uB: { value: b.texture }, uT: { value: 0 }, uJoin: { value: 0 }, uHole: { value: 0 }, uAspect: { value: 1 } },
+    uniforms: { uA: { value: a.texture }, uB: { value: b.texture }, uT: { value: 0 }, uJump: { value: 0 }, uSmear: { value: 0 }, uShow: { value: 1 }, uGrainSize: { value: 1 } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: /* glsl */ `
-      uniform sampler2D uA, uB; uniform float uT, uJoin, uHole, uAspect; varying vec2 vUv;
+      uniform sampler2D uA, uB; uniform float uT, uJump, uSmear, uShow, uGrainSize; varying vec2 vUv;
+      float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       void main() {
         // mixed as seen on screen, so neither picture dips or flashes half way
-        vec3 a = pow(max(texture2D(uA, vUv).rgb, 0.0), vec3(1.0 / 2.2));
+        vec3 a = vec3(0.0);
+        if (uSmear > 0.001) {
+          // every point becomes a line towards the middle; the grain hides the steps
+          vec2 away = vUv - 0.5;
+          float jitter = hash(floor(gl_FragCoord.xy / uGrainSize));
+          for (int i = 0; i < 12; i++) a += texture2D(uA, 0.5 + away * (1.0 - uSmear * (float(i) + jitter) / 12.0)).rgb;
+          a /= 12.0;
+        } else a = texture2D(uA, vUv).rgb;
+        a = pow(max(a, 0.0), vec3(1.0 / 2.2));
         vec3 b = pow(max(texture2D(uB, vUv).rgb, 0.0), vec3(1.0 / 2.2));
-        vec3 c = mix(a, b, uT);
-        if (uJoin > 1.5) {
-          // the far end of the tunnel has eight sides like its walls, and a soft rim
-          vec2 p = abs((vUv - 0.5) * 2.0 * vec2(uAspect, 1.0));
-          float r = max(max(p.x, p.y), (p.x + p.y) * 0.7071) / uHole;
-          float open = 1.0 - smoothstep(0.82, 1.0, r);
-          c = max(a * (1.0 - open), b * open);
-        } else if (uJoin > 0.5) c = max(a, b);
+        vec3 c = uJump > 0.5 ? max(a * uShow, b) : mix(a, b, uT);
         gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -148,29 +150,36 @@ function Director({ onSlow }: { onSlow: () => void }) {
         now.reveal[next] = before
         invalidate()
       } else {
+        // the joining itself too; the real picture is drawn over it right away
+        gl.setRenderTarget(null)
+        gl.render(mixer.scene, mixer.camera)
         rehearsal.current = null
         insideReady()
       }
     }
 
-    /** Draws two places and joins them: 0 mixes, 1 adds the second, 2 opens the second inside the first. */
-    const join = (how: 0 | 1 | 2, a: PlaceName, b: PlaceName, viewA?: View) => {
+    /** Draws two places and joins them. With `rush` the first is drawn out by that much, shows as much as `shown`, and the second lies over it. */
+    const join = (a: PlaceName, b: PlaceName, viewA?: View, rush?: number, shown = 1) => {
       fit()
       draw(a, mixer.a, viewA)
       draw(b, mixer.b)
       gl.setRenderTarget(null)
       const u = mixer.material.uniforms
-      u.uJoin.value = how
       u.uT.value = fade.t
-      u.uAspect.value = now.size.x / now.size.y
-      u.uHole.value = how === 2 ? jumpHole() : 1
+      u.uJump.value = rush === undefined ? 0 : 1
+      u.uSmear.value = rush ?? 0
+      u.uShow.value = shown
+      u.uGrainSize.value = Math.max(1, Math.round(config.cosmos.grainSize * gl.getPixelRatio()))
       gl.render(mixer.scene, mixer.camera)
     }
     if (jump.mode === 'charge') draw('ship', null)
-    else if (jump.mode === 'leave') join(1, 'ship', 'tunnel')
+    else if (jump.mode === 'leave') join('ship', 'tunnel', undefined, config.jump.smear * jump.leave * jump.leave)
     else if (jump.mode === 'tunnel') draw('tunnel', null)
-    else if (jump.mode === 'arrive') join(2, 'tunnel', 'inside')
-    else if (fade.from) join(0, fade.from, place, fade.view)
+    else if (jump.mode === 'arrive') {
+      const o = jump.open, sharp = THREE.MathUtils.smoothstep(o, 0.1, 0.8)
+      join('inside', 'tunnel', undefined, config.jump.smear * 1.5 * (1 - sharp), THREE.MathUtils.smoothstep(o, 0, 0.5))
+    }
+    else if (fade.from) join(fade.from, place, fade.view)
     else draw(place, null)
   }, 1)
   return null
@@ -185,7 +194,7 @@ export default function Stage() {
     return () => still.removeEventListener('change', change)
   }, [])
   const limit = [2, 1.5, 1][step]
-  const pointed = useStage((s) => s.hover !== null && s.hover !== 'ship')
+  const pointed = useStage((s) => (s.hover === 'lobby' ? 'Back to the lobby' : s.hover && s.hover !== 'ship' ? 'Enter' : undefined))
   const away = useStage((s) => s.away)
   const resting = calm || away
   useEffect(() => {
@@ -205,7 +214,7 @@ export default function Stage() {
   return (
     <Canvas
       className="stage"
-      data-cursor={pointed ? 'Enter' : undefined}
+      data-cursor={pointed}
       flat
       dpr={Math.min(window.devicePixelRatio, limit)}
       // out of sight, and with reduced motion, nothing is drawn until something changes

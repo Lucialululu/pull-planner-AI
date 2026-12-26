@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { Body } from '../lines/Body'
 import { Sketch } from '../lines/Sketch'
-import { exitDoor, exitShape, hatch } from './parts'
-import { ROOMS } from './rooms'
+import { arcBand, archway, flat, frame, lightLoop, slab } from './parts'
+import { GATES } from './rooms'
 
 const V = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z)
 
@@ -76,41 +76,41 @@ const R = 9, FAR = -9.6, SIDES = 20
 /** The dome, from the low wall to its cap: radius and height. */
 const DOME: [number, number][] = [[R, 1.05], [R * 0.985, 2.7], [R * 0.9, 4.5], [R * 0.7, 6.2], [R * 0.4, 7.3], [1.1, 7.7]]
 
-/** A slanted console that stands at the wall. */
-function console_(s: Sketch) {
-  s.loft([-1.1, 1.1].map((x) => [[0.3, 0], [0.38, 0.62], [0.44, 0.78], [-0.3, 1.12], [-0.34, 0.9], [-0.26, 0]].map(([z, y]) => V(x, y, z))), { weight: 'contour', crease: 12 })
-  const face = (x: number, k: number) => V(x, 0.78 + 0.34 * k + 0.006, 0.44 - 0.74 * k + 0.004)
-  s.line([face(-0.98, 0.14), face(0.98, 0.14), face(0.98, 0.88), face(-0.98, 0.88)], 'detail', true)
-  for (let i = 0; i < 4; i++) s.line([face(-0.8, 0.3 + i * 0.14), face(-0.8 + [0.7, 0.95, 0.5, 0.8][i], 0.3 + i * 0.14)], 'hair')
-  s.sheet((u, v) => face(0.35 + 0.42 * u, 0.3 + 0.42 * v), 3, 3, 'ember')
+/** A long desk that follows the wall, with light set into its top. Angles as seen from the middle of the room. */
+function console_(s: Sketch, from: number, to: number) {
+  const top = arcBand(6.3, 7.7, from, to)
+  slab(s, top, 0, 0.66, 'contour')
+  flat(s, 0.666, () => lightLoop(s, top, -0.3, 0.04, 0))
 }
 
 /** The room of the telescope: a round floor under a dome of glass. */
 export function buildUpcoming() {
   const s = new Sketch()
   const spot = (i: number, r: number, y: number) => { const a = ((i + 0.5) / SIDES) * Math.PI * 2; return V(Math.sin(a) * r, y, FAR + Math.cos(a) * r) }
-  // the way in is open; nothing is built above it
-  const open = (i: number) => i <= 1 || i >= SIDES - 2
+  // the lock of the doorway stands in these three sections, up to the fourth row of the glass
+  const lock = (i: number) => i === 0 || i >= SIDES - 2
   s.solid(new THREE.CircleGeometry(R, SIDES, Math.PI / SIDES).rotateX(-Math.PI / 2).translate(0, 0, FAR), { silent: true, open: true })
   s.solid(new THREE.PlaneGeometry(6.6, 1.6).rotateX(-Math.PI / 2).translate(0, -0.004, -0.8), { silent: true, open: true })
   for (let i = 0; i < SIDES; i++) {
-    if (open(i)) continue
     const side = (a: [number, number], b: [number, number]) => (u: number, v: number) => spot(i, a[0], a[1]).lerp(spot(i + 1, a[0], a[1]), u).lerp(spot(i, b[0], b[1]).lerp(spot(i + 1, b[0], b[1]), u), v)
     // the low wall leans out, with a sill and a strip of light under it
+    if (!lock(i)) {
     s.sheet(side([R - 0.35, 0], [R - 0.05, 0.9]), 1, 1, { weight: 'edge' })
     s.sheet(side([R - 0.32, 0.9], DOME[0]), 1, 1, { weight: 'edge' })
     s.sheet((u, v) => side([R - 0.262, 0.3], [R - 0.248, 0.345])(0.06 + u * 0.88, v), 3, 1, 'ember')
-    for (let j = 0; j + 1 < DOME.length; j++) {
+    }
+    for (let j = lock(i) ? 3 : 0; j + 1 < DOME.length; j++) {
       s.sheet(side(DOME[j], DOME[j + 1]), 1, 1, 'glass')
       if (j) s.line([spot(i, DOME[j][0] - 0.02, DOME[j][1]), spot(i + 1, DOME[j][0] - 0.02, DOME[j][1])], 'detail')
     }
   }
   // ribs carry the glass
   for (let i = 0; i < SIDES; i++) {
-    if (open(i) && open((i + SIDES - 1) % SIDES)) continue
+    const from = lock(i) && lock((i + SIDES - 1) % SIDES) ? 3 : 0
     const wide = i % 2 ? 0.045 : 0.09, deep = i % 2 ? 0.12 : 0.26
     const a = ((i + 0.5) / SIDES) * Math.PI * 2, across = V(Math.cos(a), 0, -Math.sin(a))
-    s.loft(DOME.map(([r, y], j) => {
+    s.loft(DOME.slice(from).map(([r, y], k) => {
+      const j = k + from
       const [pr, py] = DOME[Math.max(0, j - 1)], [nr, ny] = DOME[Math.min(DOME.length - 1, j + 1)]
       const inward = new THREE.Vector2(-(ny - py), nr - pr).normalize()
       const p = (w: number, d: number) => spot(i, r + inward.x * d, y + inward.y * d).addScaledVector(across, w)
@@ -125,19 +125,20 @@ export function buildUpcoming() {
     s.around(72, (i) => s.line([[0, 0, 6.6], [0, 0, i % 6 ? 6.72 : 6.9]], 'hair'))
     s.around(12, () => s.line([[0, 0, 4.2], [0, 0, 6.6]], 'hair'))
   })
-  s.at([0.5 - PIVOT.x * 1.3, 0, FAR + 0.4 - PIVOT.z * 1.3], () => telescope(s), [0, 0, 0], 1.3)
-  for (const a of [-2.1, 3.0]) s.at([Math.sin(a) * 7.2, 0, FAR + Math.cos(a) * 7.2], () => console_(s), [0, a + Math.PI, 0])
-  // the way back to the lobby: a lock that stands into the room from the wall
-  const { at, turn } = ROOMS[0].exit
-  s.at(at, () => {
-    const outer = hatch(2.7, 3.55, 0.6)
-    s.solid(new THREE.ShapeGeometry(new THREE.Shape([...outer, ...exitShape().reverse()].map(([x, y]) => new THREE.Vector2(x, y)))), { weight: 'contour', open: true })
+  // turned so that it shows its side both to the lobby and to whoever stands in here
+  const size = 1.3, turn = -1.65, c = Math.cos(turn), n = Math.sin(turn)
+  s.at([1.6 - (PIVOT.x * c + PIVOT.z * n) * size, 0, FAR - 1 - (PIVOT.z * c - PIVOT.x * n) * size], () => telescope(s), [0, turn, 0], size)
+  s.at([0, 0, FAR], () => console_(s, 1.15, 2.5))
+  // the doorway: a lock that carries the opening from the lobby through the dome
+  const face = -4.5, outer = archway(8.4, 7, 2.9), arch = GATES.upcoming.shape
+  s.at([0, 0, face], () => {
+    // around the opening, from its lower left corner over the top to its lower right one
+    s.solid(new THREE.ShapeGeometry(new THREE.Shape([...outer, ...[...arch].reverse()].map(([x, y]) => new THREE.Vector2(x, y)))), { weight: 'contour', open: true })
     for (let i = 0; i + 1 < outer.length; i++) {
       const [ax, ay] = outer[i], [bx, by] = outer[i + 1]
-      s.sheet((u, v) => V(ax + (bx - ax) * u, ay + (by - ay) * u, -2.4 * v), 1, 1, { silent: true })
-      if (i) s.line([[ax, ay, 0], [ax, ay, -2.4]], 'edge')
+      s.sheet((u, v) => V(ax + (bx - ax) * u, ay + (by - ay) * u, (face + 0.6) * v), 1, 1, { silent: true })
     }
-    exitDoor(s)
-  }, [0, turn, 0])
+    frame(s, arch, -face - 0.6, { standing: false, wide: 0.3, out: 0.16 })
+  }, [0, Math.PI, 0])
   return s.build()
 }

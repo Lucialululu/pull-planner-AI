@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import { config } from '../scene.config'
 
 export type Lamp = { at: [number, number, number]; reach: number; power: number; color?: string }
-/** One strong light that throws shadows. It never moves, so its shadows are drawn once. */
-export type Beam = { from: [number, number, number]; to: [number, number, number]; angle: number; power: number; reach: number; color?: string }
+/** One strong light that throws shadows. It never moves, so its shadows are drawn once. `near`: nothing stands closer to it; `soft`: how wide the edges of its shadows are, as a part of its picture. */
+export type Beam = { from: [number, number, number]; to: [number, number, number]; angle: number; power: number; reach: number; color?: string; near?: number; soft?: number }
 
 const LAMPS = 6
 
@@ -32,6 +32,7 @@ export function makeSurfaceMaterial() {
       uBeam: { value: new THREE.Matrix4() },
       uBeamAt: { value: new THREE.Vector4(0, 0, 0, 1) },
       uBeamColor: { value: new THREE.Vector3() },
+      uSoft: { value: 0.0036 },
       uShadow: { value: null as THREE.Texture | null },
     },
     vertexShader: /* glsl */ `
@@ -46,7 +47,7 @@ export function makeSurfaceMaterial() {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uShade, uHaze, uBeamColor;
-      uniform float uNear, uFar, uGain, uGrain, uGrainSize;
+      uniform float uNear, uFar, uGain, uGrain, uGrainSize, uSoft;
       uniform vec4 uLamp[${LAMPS}], uBeamAt;
       uniform vec3 uLampColor[${LAMPS}];
       uniform mat4 uBeam;
@@ -93,7 +94,7 @@ export function makeSurfaceMaterial() {
             float lit = 0.0;
             for (int i = 0; i < 12; i++) {
               float k = (float(i) + 0.5) / 12.0;
-              vec2 o = r * vec2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * sqrt(k) * 0.0036;
+              vec2 o = r * vec2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * sqrt(k) * uSoft;
               lit += step(p.z - 0.0006, texture2D(uShadow, p.xy + o).r);
             }
             c += uBeamColor * edge * facing * lit / 12.0 * max(0.0, 1.0 - l / uBeamAt.w);
@@ -135,7 +136,7 @@ export function syncSurface(m: THREE.ShaderMaterial, near: number, far: number, 
 export function throwShadows(gl: THREE.WebGLRenderer, m: THREE.ShaderMaterial, beam: Beam, shapes: THREE.BufferGeometry[]) {
   const size = 1536
   const target = new THREE.WebGLRenderTarget(size, size, { depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) })
-  const eye = new THREE.PerspectiveCamera(beam.angle, 1, 1.5, beam.reach)
+  const eye = new THREE.PerspectiveCamera(beam.angle, 1, beam.near ?? 1.5, beam.reach)
   eye.position.set(...beam.from)
   // straight down needs another idea of what is up
   if (Math.abs(beam.from[0] - beam.to[0]) + Math.abs(beam.from[2] - beam.to[2]) < 0.1) eye.up.set(0, 0, -1)
@@ -153,6 +154,7 @@ export function throwShadows(gl: THREE.WebGLRenderer, m: THREE.ShaderMaterial, b
   const u = m.uniforms
   u.uShadow.value = target.depthTexture
   u.uBeam.value.makeTranslation(0.5, 0.5, 0.5).scale(new THREE.Vector3(0.5, 0.5, 0.5)).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse)
+  u.uSoft.value = beam.soft ?? 0.0036
   u.uBeamAt.value.set(...beam.from, beam.reach)
   u.uBeamColor.value.copy(screen(beam.color ?? config.surface.light, beam.power))
   return target

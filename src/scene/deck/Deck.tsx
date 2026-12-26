@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router'
 import * as THREE from 'three'
 import { scrollToPage, still } from '../../state/input'
 import { heroEnd, NAV, SPOTS } from '../../state/spots'
-import { fade, flight, jump, takeDoor, useStage, type View } from '../../state/stage'
+import { flight, jump, useStage } from '../../state/stage'
 import { makeCosmosMaterial, syncCosmosMaterial } from '../cosmos/cosmosMaterial'
 import { makeLineMaterial, syncLineMaterial } from '../lines/lineMaterial'
 import type { Built } from '../lines/Sketch'
@@ -16,54 +16,63 @@ import { BOARD, BOARDS, buildNews } from './buildNews'
 import { buildUpcoming } from './buildObservatory'
 import { buildOffice, SCREENS, TERMINALS } from './buildOffice'
 import { buildQuarters, QUARTERS } from './buildQuarters'
+import { doorMark, type Flat } from './parts'
 import { Pictures } from './Pictures'
-import { LOBBY, placed, ROOMS, type Cone, type Sign } from './rooms'
+import { LOBBY, placed, roomAt, ROOMS, THICK, type Cone, type Sign } from './rooms'
 import { coneShape, Signs } from './Signs'
 import { Terminals } from './Terminals'
+import { copyPose, makePose, makeTrack, type Pose } from './track'
 
 const { lerp, degToRad, radToDeg } = THREE.MathUtils
 const VIEWS = ['home', ...SPOTS.map((s) => s.id)] as const
 const PLACED = [new THREE.Matrix4(), ...ROOMS.map(placed)]
 /** Letters on the two news boards. */
 const TITLES: Sign[] = BOARDS.map(({ x, turn, text }) => {
-  const left = -BOARD.w / 2 + 0.3
-  return { text, turn, size: 0.34, side: 'left', at: [x + left * Math.cos(turn) + 0.012 * Math.sin(turn), BOARD.y + BOARD.h - 0.44, BOARD.z - left * Math.sin(turn) + 0.012 * Math.cos(turn)] }
+  const left = -BOARD.w / 2 + 0.4
+  return { text, turn, size: 0.34, side: 'left', at: [x + left * Math.cos(turn) + 0.012 * Math.sin(turn), BOARD.y + BOARD.h - 0.5, BOARD.z - left * Math.sin(turn) + 0.012 * Math.cos(turn)] }
 })
 
-type Pose = { p: THREE.Vector3; q: THREE.Quaternion; fov: number; near: number; far: number; drift: number; end: number }
-const makePose = (): Pose => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 40, near: 1, far: 2, drift: 0, end: 1 })
-
-const UP = new THREE.Vector3(0, 1, 0), look = new THREE.Matrix4(), target = new THREE.Vector3()
+const target = new THREE.Vector3()
 /** The camera for a view, in a window of w by h CSS pixels. */
-function setPose(pose: Pose, view: View, w: number, h: number) {
-  const c = config[VIEWS[view.spot]]
-  pose.p.set(c.x, c.y, c.z).applyMatrix4(PLACED[view.spot])
-  target.set(c.targetX, c.targetY, c.targetZ).applyMatrix4(PLACED[view.spot])
-  pose.q.setFromRotationMatrix(look.lookAt(pose.p, target, UP))
+function setPose(pose: Pose, spot: number, w: number, h: number) {
+  const c = config[VIEWS[spot]]
+  pose.p.set(c.x, c.y, c.z).applyMatrix4(PLACED[spot])
+  target.set(c.targetX, c.targetY, c.targetZ).applyMatrix4(PLACED[spot]).sub(pose.p)
+  pose.yaw = Math.atan2(-target.x, -target.z)
+  pose.pitch = Math.atan2(target.y, Math.hypot(target.x, target.z))
   pose.end = heroEnd(w, h)
   // a picture narrower than the one it was composed for sees a wider angle, up to a point
   const wide = Math.max(1, c.aspect / (w / (pose.end - NAV)))
   pose.fov = Math.min(74, radToDeg(2 * Math.atan(Math.tan(degToRad(c.fov / 2)) * wide)))
   Object.assign(pose, { near: c.near, far: c.far, drift: c.drift })
 }
-/** Right in front of the door that leads back to the lobby. */
-function setDoorPose(pose: Pose, view: View) {
-  const { at, turn } = ROOMS[view.spot - 1].exit, off = 1.5
-  pose.p.set(at[0] + Math.sin(turn) * off, 1.5, at[2] + Math.cos(turn) * off).applyMatrix4(PLACED[view.spot])
-  target.set(at[0], 1.35, at[2]).applyMatrix4(PLACED[view.spot])
-  pose.q.setFromRotationMatrix(look.lookAt(pose.p, target, UP))
+/** The camera on its way through a doorway, looking into the room. */
+function doorPose(room: number, inside: boolean, like: Pose): Pose {
+  const r = ROOMS[room - 1]
+  return { ...like, p: new THREE.Vector3(...(inside ? r.in : r.out)), yaw: r.gate.turn, pitch: 0, fov: Math.min(74, like.fov + 6), drift: 0.2 }
 }
-function mixPose(a: Pose, b: Pose, k: number, out: Pose) {
-  out.p.lerpVectors(a.p, b.p, k)
-  out.q.slerpQuaternions(a.q, b.q, k)
-  for (const key of ['fov', 'near', 'far', 'drift', 'end'] as const) out[key] = lerp(a[key], b[key], k)
+/**
+ * The way from where the camera is to a view. A room is left the way it was entered: backwards out of its
+ * doorway, so the lobby opens up around it; into the next room it goes on from there.
+ */
+function trackTo(from: Pose, goal: Pose, spot: number) {
+  const start = roomAt(from.p)
+  if (start === spot) return makeTrack([from, goal])
+  const keys = [from]
+  if (start) keys.push(doorPose(start, true, from), doorPose(start, false, from))
+  if (start && spot) {
+    const a = keys[keys.length - 1], b = doorPose(spot, false, goal)
+    // a few steps back into the lobby, to see both doorways
+    keys.push({ ...a, p: a.p.clone().lerp(b.p, 0.5).add(new THREE.Vector3(0, 0, 3.6)), yaw: (a.yaw + b.yaw) / 2 })
+  }
+  if (spot) keys.push(doorPose(spot, false, goal), doorPose(spot, true, goal))
+  return makeTrack([...keys, goal])
 }
-const copyPose = (a: Pose, out: Pose) => mixPose(a, a, 0, out)
 
 /** Everything one room is made of. The lobby is the first. */
 function makeZone(built: Built, lamps: Lamp[], beam: Beam, cones: Cone[], signs: Sign[]) {
   const lines = makeLineMaterial(), surface = makeSurfaceMaterial()
-  lines.uniforms.uRevealY.value.set(-0.6, 9)
+  lines.uniforms.uRevealY.value.set(-0.6, 18)
   setLamps(surface, lamps)
   return {
     built, lines, surface, beam, signs,
@@ -73,8 +82,19 @@ function makeZone(built: Built, lamps: Lamp[], beam: Beam, cones: Cone[], signs:
     awake: 0,
     level: 1,
     art: { value: 1 },
-    light: { level: 1, on: 0 },
+    light: { level: 1, on: 0, shown: 1 },
   }
+}
+
+/** Lines that draw themselves into a doorway while the mouse is over it. */
+function makeMark(shape: Flat, step: number, roll?: number) {
+  const { lines, high } = doorMark(shape, step, roll)
+  const material = makeLineMaterial()
+  material.uniforms.uRevealY.value.set(0, high)
+  return { lines, material }
+}
+function Mark({ lines, material }: ReturnType<typeof makeMark>) {
+  return <mesh geometry={lines} material={material} frustumCulled={false} renderOrder={11} raycast={() => null} />
 }
 
 function useDeck() {
@@ -82,18 +102,19 @@ function useDeck() {
     const t0 = performance.now()
     const builders = [buildUpcoming, buildNews, buildOffice, buildQuarters]
     const zones = [makeZone(buildLobby(), LOBBY.lamps, LOBBY.beam, [], []), ...ROOMS.map((r, i) => makeZone(builders[i](), r.lamps, r.beam, r.cones, i === 1 ? TITLES : []))]
-    const doors = ROOMS.map(({ glow }) => ({
+    const doors = ROOMS.map(({ glow, gate }) => ({
+      mark: makeMark(gate.shape, 0.27, gate.roll),
       material: makeCosmosMaterial('glow', [0.13, glow.reach, 1]),
       shape: new THREE.PlaneGeometry(glow.reach * 2, glow.reach * 2).rotateX(-Math.PI / 2).translate(0, 0, -glow.reach * 0.55),
-      light: { level: 1, on: 0 },
+      light: { level: 1, on: 0, shown: 1 },
     }))
     if (import.meta.env.DEV) console.info(`rooms: ${zones.map((z) => z.built.segments).join(' + ')} line segments, built in ${Math.round(performance.now() - t0)} ms`)
-    // the doors inside the rooms, each with its sign and the light on the floor before it
-    const exits = ROOMS.map(({ exit: { at, turn } }) => ({
-      sign: [{ text: 'Lobby', at: [at[0] + Math.sin(turn) * 0.02, 2.9, at[2] + Math.cos(turn) * 0.02], turn, size: 0.27 }] as Sign[],
+    // the same doorways from inside
+    const exits = ROOMS.map(({ gate }) => ({
+      mark: makeMark(gate.shape, 0.09, gate.roll && THICK - gate.roll),
       material: makeCosmosMaterial('glow', [0.13, 2.4, 1]),
       shape: new THREE.PlaneGeometry(4.8, 4.8).rotateX(-Math.PI / 2).translate(0, 0, -2.4 * 0.55),
-      light: { level: 1, on: 0 },
+      on: 0,
     }))
     return { zones, doors, exits }
   }, [])
@@ -104,7 +125,6 @@ const signsOf = (i: number) => LOBBY.signs.filter((s) => (i === 3 ? s.text === '
 /** The lobby and the four rooms behind its doorways. */
 export function Deck() {
   const group = useRef<THREE.Group>(null!)
-  const groups = useRef<(THREE.Group | null)[]>([])
   const { zones, doors, exits } = useDeck()
   const gl = useThree((s) => s.gl)
 
@@ -115,11 +135,11 @@ export function Deck() {
   }, [gl, zones])
 
   useLayoutEffect(() => {
-    const goal = makePose(), from = makePose(), now = makePose(), door = makePose()
-    let start = 0 // the room the flight began in
-    let last = 0
-    const back = new THREE.Vector3(), way = new THREE.Vector3(), small = new THREE.Quaternion(), turn = new THREE.Euler(0, 0, 0, 'YXZ')
-    const path = new THREE.CatmullRomCurve3([from.p, way, goal.p], false, 'centripetal')
+    const goal = makePose(), now = makePose()
+    let track: ReturnType<typeof makeTrack> | null = null
+    let shape = '' // the size of the window the track was made for
+    const back = new THREE.Vector3(), small = new THREE.Quaternion(), turn = new THREE.Euler(0, 0, 0, 'YXZ')
+    const from = makePose()
 
     places.set('inside', {
       group: group.current,
@@ -127,56 +147,46 @@ export function Deck() {
         const c = config.deck
         const w = f.size.x / f.dpr, h = f.size.y / f.dpr
         const spot = f.view.spot
-        setPose(goal, f.view, w, h)
+        setPose(goal, spot, w, h)
         if (flight.start) {
           flight.start = false
-          start = last
           copyPose(now, from)
+          track = null
         }
-        const flying = flight.t < 1
-        if (flying) {
-          mixPose(from, goal, flight.t, now)
-          const room = spot || start
-          if (room && spot !== start) {
-            // straight through the middle of the doorway
-            path.points[1] = way.set(...ROOMS[room - 1].way)
-            path.updateArcLengths()
-            path.getPointAt(flight.t, now.p)
-            now.fov += 5 * Math.sin(Math.PI * flight.t)
-          }
-        } else {
-          copyPose(goal, now)
-          if (fade.from && fade.door && f.view === fade.view && spot) {
-            // the room I leave: a few steps towards its door while the lobby appears
-            setDoorPose(door, f.view)
-            now.p.lerp(door.p, fade.t * 0.62)
-            now.q.slerp(door.q, Math.min(1, fade.t * 1.3))
-          } else last = spot
-        }
-        // only what can be seen: from inside a room its own walls, from the lobby everything
-        groups.current.forEach((g, i) => { if (g) g.visible = flying || spot === 0 || spot === i })
+        if (flight.t < 1) {
+          if (!track || shape !== `${w} ${h}`) { track = trackTo(from, goal, spot); shape = `${w} ${h}` }
+          track(flight.t, now)
+        } else copyPose(goal, now)
 
-        // out of the tunnel: the lobby begins as a point far ahead and slows down into place
+        // out of the jump: the view of the lobby is as wide as the one of the lines, then closes in and turns upright
         const arriving = jump.mode === 'arrive'
-        const away = arriving ? Math.pow(1 - jump.open, 3) * 260 : 0
+        const wide = arriving ? 1 - THREE.MathUtils.smootherstep(Math.pow(jump.open, 0.62), 0, 1) : 0
         const drift = now.drift * (arriving ? jump.open : 1)
-        camera.quaternion.copy(now.q)
-        camera.position.copy(now.p).add(back.set(f.mx * drift, f.my * drift * 0.5, away).applyQuaternion(now.q))
+        camera.quaternion.setFromEuler(turn.set(now.pitch, now.yaw, 0))
+        camera.position.copy(now.p).add(back.set(f.mx * drift, f.my * drift * 0.5, 0).applyQuaternion(camera.quaternion))
         camera.quaternion.multiply(small.setFromEuler(turn.set(-f.my * drift * 0.02, f.mx * drift * 0.05, 0)))
-        camera.far = 90 + away
+        if (wide) camera.quaternion.multiply(small.setFromEuler(turn.set(0, 0, wide * config.jump.roll)))
+        camera.far = 90
         // the picture is composed for the part of the window between the navigation and the text
-        camera.fov = now.fov
+        camera.fov = lerp(now.fov, 122, wide)
         camera.aspect = w / (now.end - NAV)
         camera.setViewOffset(w, now.end - NAV, 0, -NAV, w, h)
 
         const { hover } = useStage.getState()
+        const where = roomAt(now.p)
         const time = still.matches ? 0 : f.time
         const ease = (speed: number) => (still.matches ? 1 : 1 - Math.exp(-speed * f.dt))
         const sync = (m: THREE.ShaderMaterial) => {
           syncCosmosMaterial(m, f.dpr)
           m.uniforms.uTime.value = time * config.cosmos.drift * 3
         }
-        const near = now.near + away, far = now.far + away
+        const mark = ({ material }: { material: THREE.ShaderMaterial }, on: number) => {
+          material.visible = on > 0.01
+          syncLineMaterial(material, near, far, c.lift, f)
+          material.uniforms.uReveal.value = on
+          material.uniforms.uGain.value = c.mark
+        }
+        const { near, far } = now
         const pointing = SPOTS.findIndex((s) => s.id === hover) + 1
         zones.forEach((z, i) => {
           z.awake += ((i && pointing === i ? 1 : 0) - z.awake) * ease(config.motion.wake)
@@ -190,6 +200,8 @@ export function Deck() {
           for (const m of [z.glass, z.ember]) sync(m)
           z.art.value = show
           z.light.level = show * 0.96
+          // from the lobby one would see only a piece of the letters on the news boards
+          z.light.shown += ((where === i ? 1 : 0) - z.light.shown) * ease(c.settle)
           z.glass.uniforms.uGain.value = config.cosmos.gain * lerp(c.glass, c.glassAwake, z.awake) * show
           z.ember.uniforms.uGain.value = lerp(c.ember, c.emberAwake, z.awake) * show
           for (const k of z.cones) { sync(k.material); k.material.uniforms.uGain.value = c.cone * show }
@@ -197,13 +209,16 @@ export function Deck() {
           const d = doors[i - 1]
           sync(d.material)
           d.material.uniforms.uGain.value = config.cosmos.gain * lerp(c.glow, c.glowAwake, z.awake) * f.reveal
+          // the names over the doorways are for the lobby
+          d.light.shown += ((where ? 0 : 1) - d.light.shown) * ease(c.settle)
           d.light.level = lerp(z.level, 1, 0.35) * f.reveal * 0.96
           d.light.on = z.awake
+          mark(d.mark, z.awake)
           const e = exits[i - 1]
           sync(e.material)
-          e.light.on += ((hover === 'lobby' && spot === i ? 1 : 0) - e.light.on) * ease(config.motion.wake)
-          e.light.level = show * 0.96
-          e.material.uniforms.uGain.value = config.cosmos.gain * lerp(c.glow * 2, c.glowAwake * 1.3, e.light.on) * show
+          e.on += ((hover === 'lobby' && spot === i ? 1 : 0) - e.on) * ease(config.motion.wake)
+          mark(e.mark, e.on)
+          e.material.uniforms.uGain.value = config.cosmos.gain * lerp(c.glow * 2, c.glowAwake * 1.3, e.on) * show
         })
       },
     })
@@ -220,9 +235,9 @@ export function Deck() {
       return s.place === 'inside' && s.settled && s.view.spot === from
     }
     return {
-      onPointerOver: (e: Hit) => { e.stopPropagation(); if (here()) point(what) },
+      onPointerOver: (e: Hit) => { if (here()) { e.stopPropagation(); point(what) } },
       onPointerOut: () => point(null),
-      onClick: (e: Hit) => { e.stopPropagation(); if (here()) go() },
+      onClick: (e: Hit) => { if (here()) { e.stopPropagation(); go() } },
     }
   }
 
@@ -232,7 +247,7 @@ export function Deck() {
         const room = i ? ROOMS[i - 1] : null
         const { panes, fill, lines } = z.built
         return (
-          <group key={VIEWS[i]} ref={(g) => { groups.current[i] = g }} position={room?.at} rotation-y={room?.turn ?? 0}>
+          <group key={VIEWS[i]} position={room?.at} rotation-y={room?.turn ?? 0}>
             {panes.glass && <mesh geometry={panes.glass} material={z.glass} frustumCulled={false} renderOrder={-5} raycast={() => null} />}
             <mesh geometry={fill} material={z.surface} frustumCulled={false} raycast={() => null} />
             {panes.ember && <mesh geometry={panes.ember} material={z.ember} frustumCulled={false} raycast={() => null} />}
@@ -240,11 +255,12 @@ export function Deck() {
             {z.cones.map((k, j) => <mesh key={j} geometry={k.shape} material={k.material} position={k.at} renderOrder={5} raycast={() => null} />)}
             <Signs signs={z.signs} light={z.light} />
             {i === 0 && doors.map((d, j) => {
-              const { door, glow, turn } = ROOMS[j]
+              const { door, glow, gate: { turn } } = ROOMS[j]
               return (
                 <group key={j}>
                   <mesh geometry={d.shape} material={d.material} position={[glow.at[0], glow.at[1], glow.at[2]]} rotation-y={turn} renderOrder={5} raycast={() => null} />
                   <Signs signs={signsOf(j)} light={d.light} />
+                  <group position={ROOMS[j].gate.at} rotation-y={turn}><Mark {...d.mark} /></group>
                   <mesh visible={false} position={door.at} rotation-y={turn} {...hit(0, SPOTS[j].id, () => void navigate(SPOTS[j].path))}><planeGeometry args={door.size} /></mesh>
                 </group>
               )
@@ -255,9 +271,9 @@ export function Deck() {
             {room && (
               <>
                 <mesh geometry={exits[i - 1].shape} material={exits[i - 1].material} position={[room.exit.at[0], 0.012, room.exit.at[2]]} rotation-y={room.exit.turn} renderOrder={5} raycast={() => null} />
-                <Signs signs={exits[i - 1].sign} light={exits[i - 1].light} />
                 <group position={room.exit.at} rotation-y={room.exit.turn}>
-                  <mesh visible={false} position={[0, 1.6, 0.2]} {...hit(i, 'lobby', () => { takeDoor(); void navigate('/') })}><planeGeometry args={[2.3, 3.2]} /></mesh>
+                  <Mark {...exits[i - 1].mark} />
+                  <mesh visible={false} position={[0, room.exit.size[1] / 2, 0.25]} {...hit(i, 'lobby', () => void navigate('/'))}><planeGeometry args={room.exit.size} /></mesh>
                 </group>
               </>
             )}

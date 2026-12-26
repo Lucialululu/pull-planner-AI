@@ -4,14 +4,17 @@ import { wake } from '../../state/stage'
 import { config } from '../scene.config'
 import type { Cone, Sign } from './rooms'
 
+/** `level` is how bright letters are, `on` turns them from ink to ember, `shown` is how much of them is there. */
+export type Light = { level: number; on: number; shown: number }
+
 /** The same two fonts as the headings. */
 const FONT = '"Display Plain", "Hubot Sans Variable"'
 /** Pixels per capital height, enough for a sharp edge close by. */
 const SHARP = 150
 const CAPITAL = 0.73 // height of a capital in this font, in ems
 
-/** Bold letters on a wall, drawn once into a picture. `light.on` turns them from ink to ember. */
-function Word({ text, at, turn = 0, size, side = 'middle', light }: Sign & { light: { level: number; on: number } }) {
+/** Bold letters on a wall, drawn once into a picture. */
+function Word({ text, at, turn = 0, size, side = 'middle', roll, light }: Sign & { light: Light }) {
   const { shape, material, texture, canvas } = useMemo(() => {
     const canvas = document.createElement('canvas')
     const texture = new THREE.CanvasTexture(canvas)
@@ -19,7 +22,7 @@ function Word({ text, at, turn = 0, size, side = 'middle', light }: Sign & { lig
     const material = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { uMap: { value: texture }, uInk: { value: new THREE.Color() }, uEmber: { value: new THREE.Color() }, uLevel: { value: 0 }, uOn: { value: 0 } },
+      uniforms: { uMap: { value: texture }, uInk: { value: new THREE.Color() }, uEmber: { value: new THREE.Color() }, uLevel: { value: 0 }, uOn: { value: 0 }, uShown: { value: 1 } },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
         void main() {
@@ -29,15 +32,15 @@ function Word({ text, at, turn = 0, size, side = 'middle', light }: Sign & { lig
           gl_Position = projectionMatrix * p;
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D uMap; uniform vec3 uInk, uEmber; uniform float uLevel, uOn; varying vec2 vUv;
+        uniform sampler2D uMap; uniform vec3 uInk, uEmber; uniform float uLevel, uOn, uShown; varying vec2 vUv;
         void main() {
-          float a = texture2D(uMap, vUv).a;
+          float a = texture2D(uMap, vUv).a * uShown;
           if (a < 0.01) discard;
           gl_FragColor = vec4(pow(mix(uInk, uEmber, uOn) * uLevel, vec3(2.2)), a);
           #include <colorspace_fragment>
         }`,
     })
-    return { shape: new THREE.PlaneGeometry(1, 1), material, texture, canvas }
+    return { shape: new THREE.PlaneGeometry(1, 1, 24, 1), material, texture, canvas }
   }, [])
   const mesh = useMemo(() => new THREE.Mesh(shape, material), [shape, material])
   useEffect(() => {
@@ -58,6 +61,12 @@ function Word({ text, at, turn = 0, size, side = 'middle', light }: Sign & { lig
       texture.needsUpdate = true
       const k = size / SHARP
       mesh.scale.set(w * k, h * k, 1)
+      // letters on a round wall follow it
+      if (roll) {
+        const p = shape.getAttribute('position')
+        for (let i = 0; i < p.count; i++) { const a = ((i % 25) / 24 - 0.5) * w * k / roll; p.setX(i, (Math.sin(a) * roll) / (w * k)); p.setZ(i, (Math.cos(a) - 1) * roll) }
+        p.needsUpdate = true
+      }
       // `at` is the middle of the capitals, or their left end
       const off = side === 'left' ? (w / 2) * k : 0
       const down = (px * 0.84 - SHARP / 2 - h / 2) * k
@@ -67,7 +76,7 @@ function Word({ text, at, turn = 0, size, side = 'middle', light }: Sign & { lig
     }
     void document.fonts.load(font, text).catch(() => {}).then(() => live && draw())
     return () => { live = false }
-  }, [text, at, turn, size, side, canvas, texture, mesh])
+  }, [text, at, turn, size, side, roll, shape, canvas, texture, mesh])
   mesh.raycast = () => {}
   mesh.renderOrder = 6
   mesh.onBeforeRender = () => {
@@ -76,12 +85,13 @@ function Word({ text, at, turn = 0, size, side = 'middle', light }: Sign & { lig
     u.uEmber.value.setStyle(config.surface.sign, THREE.LinearSRGBColorSpace)
     u.uLevel.value = light.level
     u.uOn.value = light.on
+    u.uShown.value = light.shown
     material.uniformsNeedUpdate = true
   }
   return <primitive object={mesh} />
 }
 
-export function Signs({ signs, light }: { signs: Sign[]; light: { level: number; on: number } }) {
+export function Signs({ signs, light }: { signs: Sign[]; light: Light }) {
   return <>{signs.map((s) => <Word key={s.text} {...s} light={light} />)}</>
 }
 

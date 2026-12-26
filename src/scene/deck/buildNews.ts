@@ -1,19 +1,24 @@
 import * as THREE from 'three'
 import { Sketch } from '../lines/Sketch'
-import { exitDoor, exitShape, joints, lamp, outline, outlineAt, panel, plate, strip, wall } from './parts'
-import { ROOMS } from './rooms'
+import { bareWall, bentWall, canopy, dense, frame, joints, lightPanel, outlineAt, rolled, rounded, strip, wall, type Flat } from './parts'
+import { DRUM, GATES, LEFT_DOOR, THICK } from './rooms'
 
 /** Where the two boards stand in the news room; also used for what the mouse can hit. */
-export const BOARD = { w: 4.4, h: 2.5, y: 0.55, z: -8 }
-export const BOARDS = [{ x: -4.2, turn: 0.14, text: 'OFFICIAL' }, { x: 3.2, turn: -0.14, text: 'LEAKS' }] as const
-const X0 = -7.6, X1 = 6.6, Z = -9, H = 3.6, IN = -0.52
+export const BOARD = { w: 4.6, h: 2.5, y: 0.55, z: -8.7 }
+export const BOARDS = [{ x: -1.5, turn: 0.1, text: 'OFFICIAL' }, { x: 3.6, turn: -0.1, text: 'LEAKS' }] as const
+const { x: X0, z: DOOR } = LEFT_DOOR.news, X1 = 8.2, Z = -9.8, FRONT = 0, H = 3.7
+/** The wall to the lobby is round, seen from its hollow side. How far it reaches to both sides, as angles, and where it ends. */
+const R = DRUM.r - THICK, TO_BACK = Math.asin((DOOR - Z) / R), TO_FRONT = Math.asin((FRONT - DOOR) / R)
+const arcAt = (a: number): [number, number] => [X0 + R - Math.cos(a) * R, DOOR - Math.sin(a) * R]
+const FLOOR: Flat = [...Array.from({ length: 41 }, (_, i) => arcAt(-TO_FRONT + ((TO_FRONT + TO_BACK) * i) / 40)), [X1, Z], [X1, FRONT]]
+const FROM = arcAt(TO_BACK)[0], FROM_FRONT = arcAt(-TO_FRONT)[0]
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 const noise = (n: number) => { const v = Math.sin(n * 91.7) * 4375.5; return v - Math.floor(v) }
 
 /** One notice: a headline and a few lines of text, as lines. */
 function notice(s: Sketch, x: number, y: number, w: number, h: number, seed: number, lit = false) {
-  outlineAt(s, outline(w, h, 0.1).map(([a, b]) => [x + w / 2 + a, y + b]), 0.02, 'detail')
+  outlineAt(s, rounded(w, h, 0.1, 5).map(([a, b]) => [x + w / 2 + a, y + b]), 0.02, 'detail')
   const left = x + 0.12
   const full = w - 0.24
   s.line([[left, y + h - 0.2, 0.02], [left + full * (0.55 + noise(seed) * 0.3), y + h - 0.2, 0.02]], 'edge')
@@ -46,54 +51,58 @@ function desk(s: Sketch) {
 /** The news room: a board for what is announced and a board for what is only said. */
 export function buildNews() {
   const s = new Sketch()
-  plate(s, X0, X1, Z, 0, 0)
-  joints(s, X0, X1, Z, 0, 1.4)
-  plate(s, X0, X1, Z, 0, H)
-  const door = ROOMS[1].exit.at[0]
+  const ground = new THREE.ShapeGeometry(new THREE.Shape(FLOOR.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2)
+  s.solid(ground, { silent: true, open: true })
+  s.solid(ground.clone().translate(0, H, 0), { silent: true, open: true })
+  joints(s, X0, X1, Z, FRONT, 1.4, FLOOR)
   s.at([0, 0, Z], () => {
-    wall(s, X0, X1, H, { door: exitShape(door) })
-    s.at([door, 0, 0], () => exitDoor(s))
-    for (const x of [-6.2, -4.8, -3.4, 2.4, 3.8, 5.2]) s.line([[x, 0, 0.005], [x, H, 0.005]], 'hair')
-    strip(s, [X0 + 0.3, 0.16, 0.01], [door - 1.2, 0.16, 0.01], [0, 0.045, 0])
-    strip(s, [door + 1.2, 0.16, 0.01], [X1 - 0.3, 0.16, 0.01], [0, 0.045, 0])
+    wall(s, FROM, X1, H)
+    strip(s, [FROM + 0.3, 0.16, 0.01], [X1 - 0.3, 0.16, 0.01], [0, 0.045, 0])
   })
-  for (const [x, turn] of [[X0, Math.PI / 2], [X1, -Math.PI / 2]] as const) s.at([x, 0, (Z + IN) / 2], () => {
-    wall(s, (Z - IN) / 2, (IN - Z) / 2, H)
-    for (let i = 0; i < 4; i++) s.at([-3.3 + i * 2.2, 0.5, 0], () => { panel(s, 1.8, 2.5, 0.2, 0.01, 'edge'); for (let k = 1; k < 9; k++) s.line([[-0.7, k * 0.28, 0.012], [0.7, k * 0.28, 0.012]], 'hair') })
-  }, [0, turn, 0])
-  // beams under the ceiling, and lamps on one of them
-  for (let z = -1.2; z > Z; z -= 1.9) s.at([(X0 + X1) / 2, H - 0.13, z], () => s.box(X1 - X0, 0.26, 0.2, { weight: 'edge' }))
-  for (const x of [-5.7, -4.2, -2.7, 1.7, 3.2, 4.7]) s.at([x, H - 0.66, -5], () => { s.line([[0, 0.12, 0], [0, 0.4, 0]], 'edge'); s.at([0, 0, 0], () => lamp(s, 0, -0.1, 0, 0.26, 0.17), [-0.75, 0, 0]) })
+  s.at([0, 0, FRONT], () => bareWall(s, -X1, -FROM_FRONT, H), [0, Math.PI, 0])
+  s.at([X0, 0, DOOR], () => rolled(s, -R, () => {
+    // the same doorway; on this side of the wall the circle is smaller
+    const door = GATES.news.shape.map(([x, y]): [number, number] => [(x * R) / DRUM.r, y])
+    bentWall(s, -TO_FRONT * R, TO_BACK * R, H, door)
+    frame(s, dense(door), 0.02, { wide: 0.24, out: 0.12 })
+  }), [0, Math.PI / 2, 0])
+  // opposite the doorway: what the lobby sees of this room
+  s.at([X1, 0, (Z + FRONT) / 2], () => {
+    const long = (FRONT - Z) / 2
+    wall(s, -long, long, H)
+    // it faces the doorway, so this is the first thing one sees of the news
+    for (const [i, x] of [-2.5, 1.9].entries()) s.at([x, 0.6, 0.16], () => {
+      lightPanel(s, 4, 2.6, 0.42, 0.14)
+      notice(s, -1.65, 1.02, 3.3, 1.2, 21 + i, true)
+      for (let k = 0; k < 3; k++) notice(s, -1.65 + k * 1.13, 0.32, 1.04, 0.58, 24 + i * 3 + k)
+    })
+    strip(s, [-long + 0.3, 0.2, 0.01], [long - 0.3, 0.2, 0.01], [0, 0.045, 0])
+  }, [0, -Math.PI / 2, 0])
+  // a long canopy of light in front of the boards
+  s.at([1.2, 0, -5], () => canopy(s, rounded(8.4, 2.2, 1.1, 16), H - 0.26))
 
   BOARDS.forEach(({ x, turn }, side) => s.at([x, 0, BOARD.z], () => {
     const { w, h } = BOARD
     // the foot ends behind the board, so the two edges do not run side by side
     s.at([0, BOARD.y / 2 + 0.1, -0.23], () => s.box(w - 1, BOARD.y + 0.2, 0.32, { weight: 'edge' }))
     s.at([0, BOARD.y, 0], () => {
-      panel(s, w, h, 0.32, 0.14)
-      const left = -w / 2 + 0.3
+      lightPanel(s, w, h, 0.42, 0.14, side === 1)
+      const left = -w / 2 + 0.4
       if (side === 0) {
-        outlineAt(s, outline(w, h, 0.32, 0.1), 0.006, 'detail')
         // in order: one large, then a tidy grid
         notice(s, left, 0.3, 1.66, 1.36, 1, true)
         for (let i = 0; i < 4; i++) notice(s, left + 1.82 + (i % 2) * 1.01, i < 2 ? 1.05 : 0.3, 0.97 - 0.02, 0.61, 2 + i)
       } else {
-        // the inner line is broken, and the slips hang as they came in
-        const edge = outline(w, h, 0.32, 0.1)
-        edge.forEach(([ax, ay], i) => {
-          const [bx, by] = edge[(i + 1) % edge.length]
-          const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 0.18))
-          for (let k = 0; k < n; k++) s.line([[ax + ((bx - ax) * (k + 0.2)) / n, ay + ((by - ay) * (k + 0.2)) / n, 0.006], [ax + ((bx - ax) * (k + 0.75)) / n, ay + ((by - ay) * (k + 0.75)) / n, 0.006]], 'detail')
-        })
+        // the slips hang as they came in
         for (const [nx, ny, nw, nh, r, seed] of [[-1.3, 0.94, 1.12, 0.92, 0.06, 11], [0.06, 0.84, 1.04, 0.76, -0.07, 12], [1.42, 1.5, 0.92, 0.7, 0.07, 13], [1.46, 0.62, 0.8, 0.56, -0.09, 14]]) {
           s.at([nx, ny, 0], () => notice(s, -nw / 2, -nh / 2, nw, nh, seed), [0, 0, r])
         }
       }
     })
   }, [0, turn, 0]))
-  // the desk stands to one side, so the way to the door stays free
-  for (const k of [-0.95, 0.95]) strip(s, [door + k - 0.02, 0.006, Z + 0.4], [door + k * 1.25 - 0.02, 0.006, -1.2], [0.04, 0, 0])
-  s.at([-5.3, 0, -6.2], () => desk(s), [0, 0.3, 0], [0.72, 0.84, 0.72])
-  s.at([-2.9, 0, -1.6], () => camera(s), [0, 0.12, 0])
+  // light in the floor on both sides of the way in
+  for (const k of [-1, 1]) strip(s, [X0 + 0.9, 0.006, DOOR + k * 2.2], [X0 + 3.4, 0.006, DOOR + k * 1.9], [0, 0, 0.04])
+  s.at([5.9, 0, -6.7], () => desk(s), [0, -0.42, 0], [0.72, 0.84, 0.72])
+  s.at([6.8, 0, -3.6], () => camera(s), [0, 0.9, 0])
   return s.build()
 }
