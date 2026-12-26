@@ -24,6 +24,13 @@ export const config = {
     sign: '#f0683a', // letters on a wall when I point at their room
     grain: 0.16,
   },
+  /** the low-poly rooms, drawn small and enlarged with hard pixels */
+  retro: {
+    rows: 300, // about how many pixels from top to bottom of the window
+    steps: 34, // shades per colour
+    ambient: 1,
+    haze: '#2a100c',
+  },
   cosmos: {
     deep: '#100507', // nearly black, warm
     body: '#6b170f', // ember red, most of the colour

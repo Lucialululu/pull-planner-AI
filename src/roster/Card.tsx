@@ -10,14 +10,7 @@ export function Placeholder({ name }: { name: string }) {
   const letters = name.split(/[\s•]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
   return (
     <svg className="placeholder" viewBox="0 0 200 250" aria-hidden="true">
-      <g fill="none" stroke="currentColor">
-        <circle cx="100" cy="112" r="62" />
-        <circle cx="100" cy="112" r="74" strokeDasharray="1 5" />
-        <path d="M22 190 C70 176 122 132 150 40 C156 110 118 178 22 190Z" />
-        <path d="M34 188 C78 172 122 130 146 62" />
-        <path className="ember" d="M58 112 a42 42 0 0 1 42 -42" />
-      </g>
-      <text x="100" y="128" textAnchor="middle" fontSize="44">{letters}</text>
+      <text x="100" y="143" textAnchor="middle" fontSize="50">{letters}</text>
     </svg>
   )
 }

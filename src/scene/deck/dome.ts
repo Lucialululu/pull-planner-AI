@@ -34,7 +34,7 @@ function cells(n: number): Flat[] {
  * A glass dome on a frame of irregular cells. `edge(a)` is the outline it stands on, seen from above:
  * its distance from the middle at angle a. The frame hides what is behind it and throws the shadows.
  */
-export function dome(s: Sketch, edge: (a: number) => number, rise: number, n: number, bar: number) {
+export function dome(s: Sketch, edge: (a: number) => number, rise: number, n: number, bar: number, coarse = false) {
   // the frame begins a little above the foot
   const foot = 0.95
   const on = ([x, y]: [number, number], out = 1) => {
@@ -50,12 +50,13 @@ export function dome(s: Sketch, edge: (a: number) => number, rise: number, n: nu
       const long = Math.hypot(hole[j][0] - hole[i][0], hole[j][1] - hole[i][1]), before = Math.hypot(hole[h][0] - hole[i][0], hole[h][1] - hole[i][1])
       // the corners of an opening are rounded
       const round = 0.07, f = Math.min(0.45, round / long), g = Math.min(0.45, round / before)
-      for (let k = 0; k <= 4; k++) {
-        const t = k / 4, a = mix(hole[i], hole[h], g * (1 - t)), b = mix(hole[i], hole[j], f * t)
+      const steps = coarse ? 1 : 4
+      for (let k = 0; k <= steps; k++) {
+        const t = k / steps, a = mix(hole[i], hole[h], g * (1 - t)), b = mix(hole[i], hole[j], f * t)
         inner.push(mix(a, b, t))
         outer.push(t < 0.5 ? mix(p, cell[h], g * (1 - 2 * t)) : mix(p, cell[j], f * (2 * t - 1)))
       }
-      const parts = Math.max(1, Math.round((long * (1 - 2 * f)) / 0.06))
+      const parts = Math.max(1, Math.round((long * (1 - 2 * f)) / (coarse ? 0.3 : 0.06)))
       for (let k = 1; k < parts; k++) { const t = f + ((1 - 2 * f) * k) / parts; inner.push(mix(hole[i], hole[j], t)); outer.push(mix(p, cell[j], t)) }
     })
     const g = new THREE.BufferGeometry(), v: number[] = []

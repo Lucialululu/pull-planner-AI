@@ -5,7 +5,7 @@ import { config } from '../scene.config'
 import type { Cone, Sign } from './rooms'
 
 /** `level` is how bright letters are, `on` turns them from ink to ember, `shown` is how much of them is there. */
-export type Light = { level: number; on: number; shown: number }
+export type Light = { level: number; on: number; shown: number; /** how far letters stand clear of their wall */ lift?: number }
 
 /** The same two fonts as the headings. */
 const FONT = '"Display Plain", "Hubot Sans Variable"'
@@ -22,13 +22,14 @@ function Word({ text, at, turn = 0, size, side = 'middle', roll, light }: Sign &
     const material = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { uMap: { value: texture }, uInk: { value: new THREE.Color() }, uEmber: { value: new THREE.Color() }, uLevel: { value: 0 }, uOn: { value: 0 }, uShown: { value: 1 } },
+      uniforms: { uMap: { value: texture }, uInk: { value: new THREE.Color() }, uEmber: { value: new THREE.Color() }, uLevel: { value: 0 }, uOn: { value: 0 }, uShown: { value: 1 }, uLift: { value: light.lift ?? 0.03 } },
       vertexShader: /* glsl */ `
+        uniform float uLift;
         varying vec2 vUv;
         void main() {
           vUv = uv;
           vec4 p = modelViewMatrix * vec4(position, 1.0);
-          p.xyz *= 1.0 - 0.03 / max(length(p.xyz), 0.1);
+          p.xyz *= 1.0 - uLift / max(length(p.xyz), 0.1);
           gl_Position = projectionMatrix * p;
         }`,
       fragmentShader: /* glsl */ `
@@ -41,7 +42,7 @@ function Word({ text, at, turn = 0, size, side = 'middle', roll, light }: Sign &
         }`,
     })
     return { shape: new THREE.PlaneGeometry(1, 1, 24, 1), material, texture, canvas }
-  }, [])
+  }, [light])
   const mesh = useMemo(() => new THREE.Mesh(shape, material), [shape, material])
   useEffect(() => {
     let live = true

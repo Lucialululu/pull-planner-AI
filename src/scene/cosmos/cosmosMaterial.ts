@@ -14,6 +14,7 @@ varying vec3 vWorld;
 varying vec3 vLocal;
 varying vec2 vScreen;
 varying float vFacing;
+uniform vec2 uSnap; // half the size of the small picture of a low-poly room, or 0
 void main() {
   vLocal = position;
   vFacing = 1.0;
@@ -28,7 +29,11 @@ void main() {
     #ifdef GLOW
       vFacing = dot(normalize(normalMatrix * normal), normalize(-(viewMatrix * w).xyz));
     #endif
-    gl_Position = projectionMatrix * viewMatrix * w;
+    vec4 eye = viewMatrix * w;
+    // corners settle on pixels there; it stands a little clear of the wall behind it, which moves as well
+    if (uSnap.x > 0.0) eye.xyz *= 1.0 - 0.25 / max(length(eye.xyz), 1.0);
+    gl_Position = projectionMatrix * eye;
+    if (uSnap.x > 0.0 && gl_Position.w > 0.5) gl_Position.xy = floor(gl_Position.xy / gl_Position.w * uSnap + 0.5) / uSnap * gl_Position.w;
     vScreen = gl_Position.xy / gl_Position.w;
   #endif
 }
@@ -168,6 +173,7 @@ export function makeCosmosMaterial(mode: CosmosMode, fade: [number, number, numb
     uniforms: {
       ...cosmosUniforms(),
       uShake: { value: new THREE.Vector2() },
+      uSnap: { value: new THREE.Vector2() },
       uAspect: { value: 1 },
       uCenter: { value: new THREE.Vector2() },
       uHaze: { value: 1 },

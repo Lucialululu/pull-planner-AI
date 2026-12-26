@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { SKINS, type Skin } from '../retro/skins'
 
 /** Line classes, brightest first. They share one width; the tones are in scene.config.ts. */
 export const W = { section: 0, contour: 1, edge: 2, detail: 3, hair: 4 } as const
@@ -38,6 +39,8 @@ export class Sketch {
   private n2: number[] = []
   private style: number[] = []
   private panes = new Map<string, number[]>()
+  private paints: number[] = []
+  private brush: [number, number, number, number] | null = null
   private stack = [new THREE.Matrix4()]
   private bend: { to: THREE.Matrix4; back: THREE.Matrix4; fn: (v: THREE.Vector3) => void } | null = null
 
@@ -81,6 +84,15 @@ export class Sketch {
     return this
   }
 
+  /** Everything `fn` adds is covered with a texture of `skins.ts` in this colour. `flat`: it lies on another surface, such as a carpet. */
+  paint(skin: Skin, hex: string, fn: () => void, flat = false) {
+    const before = this.brush, c = new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace)
+    this.brush = [SKINS.indexOf(skin) + (flat ? 0.5 : 0), c.r, c.g, c.b]
+    fn()
+    this.brush = before
+    return this
+  }
+
   solid(geometry: THREE.BufferGeometry, o: Solid = {}) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry
     const pos = g.getAttribute('position')
@@ -105,6 +117,7 @@ export class Sketch {
       n.normalize()
       this.fill.push(...a.toArray(), ...b.toArray(), ...c.toArray())
       for (let k = 0; k < 3; k++) this.facing.push(n.x, n.y, n.z)
+      if (this.brush) for (let k = 0; k < 3; k++) this.paints.push(...this.brush)
       if (o.silent) continue
       for (const [p, q] of [[a, b], [b, c], [c, a]]) {
         const kp = key(p)
@@ -258,8 +271,10 @@ export class Sketch {
     add('aN2', this.n2, 3)
     add('aStyle', this.style, 2)
     lines.instanceCount = this.style.length / 2
+    const fill = soup(this.fill).setAttribute('normal', new THREE.Float32BufferAttribute(this.facing, 3))
+    if (this.paints.length) fill.setAttribute('aPaint', new THREE.Float32BufferAttribute(this.paints, 4))
     return {
-      fill: soup(this.fill).setAttribute('normal', new THREE.Float32BufferAttribute(this.facing, 3)),
+      fill,
       lines,
       panes: Object.fromEntries([...this.panes].map(([k, l]) => [k, soup(l)])) as Record<string, THREE.BufferGeometry>,
       segments: this.style.length / 2,

@@ -4,7 +4,7 @@ import type { Beam, Lamp } from '../lines/surfaceMaterial'
 
 type P = [number, number, number]
 /** A cone of light under a lamp: its foot is `reach` below. */
-export type Cone = { at: P; top: number; foot: number; reach: number }
+export type Cone = { at: P; top: number; foot: number; reach: number; /** shines upwards */ up?: boolean }
 /** Large letters on a wall. `size` is the height of a capital, `side` where the text starts from, `roll` the radius of a round wall. */
 export type Sign = { text: string; at: P; turn?: number; size: number; side?: 'left' | 'middle'; roll?: number }
 
@@ -36,18 +36,28 @@ export const DRUM = { x: -10.6, z: -5, r: 6 }
 const onDrum = (a: number, y: number, by = 0): P => [DRUM.x + Math.sin(a) * (DRUM.r + by), y, DRUM.z + Math.cos(a) * (DRUM.r + by)]
 const NEWS = 0.36, NEWS_SIGN = 1.015
 
+/** The round desk in the middle of the hall. */
+export const DESK = { x: 0.26, z: -0.5 }
+
 const WARM = '#ff6a2c', RED = '#d8371c', PALE = '#f3dcc8'
 
 export const LOBBY = {
   lamps: [
-    { at: [6.7, 3.6, -9.6], reach: 15, power: 0.34, color: RED },
-    { at: [-7.6, 1.5, 3.4], reach: 9, power: 0.32, color: WARM },
-    { at: [-9.9, 6.4, -3.2], reach: 10, power: 0.24, color: WARM },
-    { at: [10.8, 1.8, -6.4], reach: 9, power: 0.3, color: WARM },
-    { at: [1, 7.5, 7], reach: 26, power: 0.12, color: PALE },
-    { at: [0.3, 1.4, 0.1], reach: 5, power: 0.3, color: WARM },
+    { at: [6.7, 3.6, -9.2], reach: 13, power: 0.95, color: RED },
+    { at: [-7.6, 1.6, 3.2], reach: 9, power: 0.95, color: WARM },
+    { at: [-9.9, 6.6, -3], reach: 10, power: 0.7, color: WARM },
+    { at: [10.8, 2, -6], reach: 8, power: 0.85, color: WARM },
+    { at: [1, 8, 8], reach: 30, power: 0.42, color: PALE },
+    { at: [DESK.x, 2.1, DESK.z], reach: 5.5, power: 0.8, color: WARM },
+    { at: [0.4, 2.2, -10.4], reach: 6, power: 0.75, color: WARM },
+    { at: [10.3, 2.7, 3.2], reach: 6.5, power: 0.8, color: '#ffb070' },
+    { at: [-3.4, 3.1, -1.4], reach: 5, power: 0.4, color: WARM },
   ] as Lamp[],
-  beam: { from: [16, 60, -19], to: [1, 0, 2], angle: 24, reach: 84, near: 40, soft: 0.003, power: 0.75, color: PALE } as Beam,
+  beam: { from: [16, 60, -19], to: [1, 0, 2], angle: 24, reach: 84, near: 40, soft: 0.003, power: 1.7, color: PALE } as Beam,
+  cones: [
+    { at: [DESK.x, 0.95, DESK.z], top: 0.35, foot: 0.95, reach: 1.7, up: true },
+    { at: [10.35, 2.62, 3.2], top: 0.2, foot: 0.95, reach: 2.4 },
+  ] as Cone[],
   signs: [
     { text: 'Upcoming', at: [6.7, 7.42, -11.98], size: 0.78 },
     { text: 'News', at: onDrum(NEWS_SIGN, 1.35, 0.02), turn: NEWS_SIGN, size: 0.57, roll: DRUM.r },
@@ -58,12 +68,12 @@ export const LOBBY = {
 }
 
 /** A doorway: the middle of its sill in the lobby, where it faces, and its outline. */
-export type Gate = { at: P; turn: number; shape: Flat; roll?: number }
+export type Gate = { at: P; turn: number; shape: Flat; /** the same with few corners, for the lobby */ low: Flat; roll?: number }
 export const GATES: Record<'upcoming' | 'news' | 'office' | 'quarters', Gate> = {
-  upcoming: { at: [6.7, 0.9, -12], turn: 0, shape: moon(2.9, 5.4) },
-  news: { at: onDrum(NEWS, 0), turn: NEWS, shape: archway(3.9, 3, 1.1), roll: DRUM.r },
-  office: { at: [-9.9, 4.1, -5], turn: 0, shape: archway(8.2, 3.3, 1.1) },
-  quarters: { at: [12.8, 0, -7.5], turn: -1.116, shape: archway(3, 3.3, 1.5) },
+  upcoming: { at: [6.7, 0.9, -12], turn: 0, shape: moon(2.9, 5.4), low: moon(2.9, 5.4, 13) },
+  news: { at: onDrum(NEWS, 0), turn: NEWS, shape: archway(3.9, 3, 1.1), low: archway(3.9, 3, 1.1, 3), roll: DRUM.r },
+  office: { at: [-9.9, 4.1, -5], turn: 0, shape: archway(8.2, 3.3, 1.1), low: archway(8.2, 3.3, 1.1, 3) },
+  quarters: { at: [12.8, 0, -7.5], turn: -1.116, shape: archway(3, 3.3, 1.5), low: archway(3, 3.3, 1.5, 4) },
 }
 /** The walls between the lobby and the rooms. */
 export const THICK = 0.52

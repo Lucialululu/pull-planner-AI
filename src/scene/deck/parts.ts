@@ -67,9 +67,9 @@ export const dense = (p: Flat, step = 0.2): Flat => p.flatMap(([x, y], i) => {
 export const rolled = (s: Sketch, r: number, fn: () => void) => s.bent((v) => { const a = v.x / r, d = r + v.z; v.set(Math.sin(a) * d, v.y, Math.cos(a) * d - r) }, fn)
 
 /** A wall made of upright strips, to be drawn inside `rolled`. The door stands on its lower edge. */
-export function bentWall(s: Sketch, x0: number, x1: number, h: number, door: Flat, weight: Weight = 'edge') {
+export function bentWall(s: Sketch, x0: number, x1: number, h: number, door: Flat, weight: Weight = 'edge', step = 0.2) {
   const last = door.length - 1, from = door[0][0], to = door[last][0]
-  const foot: Flat = [...dense([[x0, 0], [from, 0]]), ...dense(door), ...dense([[to, 0], [x1, 0]])]
+  const foot: Flat = [...dense([[x0, 0], [from, 0]], step), ...dense(door, step), ...dense([[to, 0], [x1, 0]], step)]
   for (let i = 0; i + 1 < foot.length; i++) {
     const [a, b] = foot[i], [c, d] = foot[i + 1]
     if (c - a > 1e-6) s.sheet((u, v) => { const y = b + (d - b) * u; return V(a + (c - a) * u, y + (h - y) * v, 0) }, 1, 1, { silent: true })

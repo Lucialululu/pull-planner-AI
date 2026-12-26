@@ -272,10 +272,8 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .badges { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; margin-top: 0.2rem; font-size: 0.88rem; }
 .badges b { font-weight: 700; }
 .placeholder { width: 100%; height: 100%; color: var(--quiet); }
-.placeholder path, .placeholder circle { vector-effect: non-scaling-stroke; }
 /* the lines stop clear of the letters */
-.placeholder text { paint-order: stroke; stroke: var(--raised); stroke-width: 9px; stroke-linejoin: round; fill: currentColor; font-family: var(--display); font-weight: 750; font-stretch: 125%; }
-.placeholder .ember { stroke: var(--ember); }
+.placeholder text { fill: currentColor; font-family: var(--display); font-weight: 750; font-stretch: 125%; }
 [data-owned='true'] .placeholder { color: var(--ink); }
 
 /* one character */

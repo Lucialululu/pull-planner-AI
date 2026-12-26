@@ -115,7 +115,7 @@ export function makeSurfaceMaterial() {
 const screen = (hex: string, power: number) => { const c = new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace); return new THREE.Vector3(c.r, c.g, c.b).multiplyScalar(power) }
 
 export function setLamps(m: THREE.ShaderMaterial, lamps: Lamp[]) {
-  lamps.slice(0, LAMPS).forEach((l, i) => {
+  lamps.slice(0, m.uniforms.uLamp.value.length).forEach((l, i) => {
     m.uniforms.uLamp.value[i].set(...l.at, l.reach)
     m.uniforms.uLampColor.value[i].copy(screen(l.color ?? config.surface.light, l.power))
   })

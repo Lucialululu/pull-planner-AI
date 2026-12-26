@@ -134,6 +134,7 @@ function Director({ onSlow }: { onSlow: () => void }) {
       p.prepare(camera, frame)
       camera.updateProjectionMatrix()
       for (const [n, q] of places) q.group.visible = n === name
+      p.first?.(gl, scene, camera)
       gl.setRenderTarget(target)
       gl.render(scene, camera)
     }

@@ -18,6 +18,11 @@ export type Frame = {
 }
 
 /** A place the camera can be. Each one sets up its own view and materials before it is drawn. */
-export type Place = { group: THREE.Group; prepare: (camera: THREE.PerspectiveCamera, f: Frame) => void }
+export type Place = {
+  group: THREE.Group
+  prepare: (camera: THREE.PerspectiveCamera, f: Frame) => void
+  /** what has to be drawn before the picture itself */
+  first?: (gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) => void
+}
 
 export const places = new Map<PlaceName, Place>()
