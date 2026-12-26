@@ -39,8 +39,12 @@ type Stage = {
 export const fade: { from: PlaceName | null; view: View; t: number } = { from: null, view: viewOf('/'), t: 1 }
 /** The camera on its way to the current view. `start` asks the scene to remember where it was. */
 export const flight = { t: 1, start: false }
-/** The jump. The numbers run from 0 to 1. */
-export const jump = { mode: null as null | 'charge' | 'leave' | 'tunnel' | 'arrive', charge: 0, leave: 0, speed: 0, rush: 0, twist: 0, open: 0 }
+/**
+ * The jump. The numbers run from 0 to 1. Inwards: charge, leave, tunnel, arrive. Outwards the lobby
+ * dissolves, the lines run backwards, and the ship comes into view: dissolve, back, emerge.
+ */
+export const jump = { mode: null as null | 'charge' | 'leave' | 'tunnel' | 'arrive' | 'dissolve' | 'back' | 'emerge', out: false, charge: 0, leave: 0, speed: 0, rush: 0, twist: 0, open: 0, emerge: 0 }
+const START = { charge: 0, leave: 0, speed: 0, rush: 0, twist: 0, open: 0, emerge: 0 }
 /** Asks for a frame when the scene is resting. */
 export const wake = { invalidate: () => {} }
 
@@ -102,9 +106,26 @@ export function show(path: string) {
 
 /** Back out into space, to see the ship and jump again. */
 export function goOutside() {
-  if (useStage.getState().place !== 'inside') return
-  startFade('inside', useStage.getState().view, still.matches ? 0.3 : config.motion.crossfade)
-  useStage.setState({ place: 'ship', hover: null })
+  if (useStage.getState().place !== 'inside' || jump.mode) return
+  if (still.matches || !ready) {
+    startFade('inside', useStage.getState().view, still.matches ? 0.3 : config.motion.crossfade)
+    return useStage.setState({ place: 'ship', hover: null })
+  }
+  moving?.kill()
+  flight.t = 1
+  const c = config.jump
+  Object.assign(jump, START, { mode: 'dissolve', out: true, open: 1, rush: 1 })
+  useStage.setState({ jumping: true, settled: false, hover: null })
+  moving = gsap.timeline({ onComplete: endJump })
+    .to(jump, { open: 0, duration: c.dissolve, ease: 'none' })
+    .to(jump, { speed: 1, duration: c.dissolve, ease: 'sine.in' }, 0)
+    .to(jump, { twist: -0.9, duration: c.dissolve + c.back, ease: 'sine.inOut' }, 0)
+    .call(() => void (jump.mode = 'back'), [], c.dissolve)
+    .to(jump, { rush: 0, duration: c.back, ease: 'power1.inOut' }, c.dissolve)
+    .call(() => { jump.mode = 'emerge'; useStage.setState({ place: 'ship' }) }, [], c.dissolve + c.back)
+    .to(jump, { emerge: 1, duration: c.emerge, ease: 'none' }, c.dissolve + c.back)
+    .to(jump, { speed: 0, duration: c.emerge * 0.8, ease: 'power2.out' }, c.dissolve + c.back)
+    .to(jump, { twist: 0, duration: c.emerge * 0.8, ease: 'sine.out' }, c.dissolve + c.back)
 }
 
 // ---------------------------------------------------------------- the jump
@@ -118,9 +139,11 @@ export function insideReady() {
   whenReady = null
 }
 
+let cutShort = -Infinity
 export function board() {
   const { place, view } = useStage.getState()
-  if (place !== 'ship' || jump.mode) return
+  // the click that cut the way out short may end on the ship
+  if (place !== 'ship' || jump.mode || performance.now() - cutShort < 600) return
   flight.t = 1
   if (still.matches) {
     arrived()
@@ -128,7 +151,7 @@ export function board() {
     return useStage.setState({ place: 'inside', hover: null })
   }
   const c = config.jump
-  Object.assign(jump, { mode: 'charge', charge: 0, leave: 0, speed: 0, rush: 0, twist: 0, open: 0 })
+  Object.assign(jump, START, { mode: 'charge', out: false })
   useStage.setState({ jumping: true, settled: false, hover: null })
   moving = gsap.timeline()
     .to(jump, { charge: 1, duration: c.charge, ease: 'power2.out' })
@@ -159,6 +182,7 @@ function endJump() {
   moving?.kill()
   whenReady = null
   jump.mode = null
+  jump.out = false
   useStage.setState({ jumping: false })
   rest()
 }
@@ -166,7 +190,14 @@ function endJump() {
 /** Escape finishes whatever is moving; a click or Enter only the jump, so that a click on the way to a room can lead elsewhere. */
 export function skip(all = true) {
   if (!all && !jump.mode) return
-  if (jump.mode) {
+  if (jump.out) {
+    cutShort = performance.now()
+    const from = jump.mode === 'dissolve' ? 'inside' : 'tunnel'
+    const opening = jump.mode === 'emerge'
+    endJump()
+    useStage.setState({ place: 'ship' })
+    if (!opening) startFade(from, useStage.getState().view, 0.3)
+  } else if (jump.mode) {
     if (!ready) return
     const from = jump.mode === 'charge' || jump.mode === 'leave' ? 'ship' : 'tunnel'
     const opening = jump.mode === 'arrive'
@@ -179,4 +210,4 @@ export function skip(all = true) {
 }
 
 // Dev only: lets a test slow the motion down and see how far it is
-if (import.meta.env.DEV) Object.assign(window, { stage: { jump, flight, fade, useStage, all: gsap.globalTimeline, time: () => (jump.mode === 'arrive' ? config.jump.charge + config.jump.run : jump.mode ? 0 : 99) + (jump.mode ? moving!.time() : 0) } })
+if (import.meta.env.DEV) Object.assign(window, { stage: { jump, flight, fade, useStage, all: gsap.globalTimeline, moving: () => moving?.time() ?? 0, time: () => (jump.mode === 'arrive' ? config.jump.charge + config.jump.run : jump.mode ? 0 : 99) + (jump.mode ? moving!.time() : 0) } })

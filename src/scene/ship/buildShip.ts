@@ -85,30 +85,31 @@ function fuselage(s: Sketch) {
   ]
   const cabin = new Body(glass.map(({ z, w, y }) => ({ z, ring: [[w * 0.45, y], [w, y - 0.09], [w * 1.1, y - 0.3], [-w * 1.1, y - 0.3], [-w, y - 0.09], [-w * 0.45, y]] })))
   cabin.draw(s, { weight: 'edge' })
-  for (const [z0, z1] of [[3.54, 3.24], [3.16, 2.74], [2.66, 2.3]]) for (const [a, b] of [[0.12, 0.9], [4.88, 4.1], [5.12, 5.88]]) cabin.pane(s, 'windows', z0, z1, a, b, 'hair')
+  for (const [z0, z1] of [[3.54, 3.24], [3.16, 2.74], [2.66, 2.3]]) for (const [a, b] of [[0.12, 0.9], [4.88, 4.1], [5.12, 5.88]]) cabin.pane(s, 'windows', z0, z1, a, b, null)
 }
 
 /** The observatory: a long glass dome with ribs, sitting in a collar on the back. */
 function observatory(s: Sketch) {
   s.at([0, 0.66, -0.55], () => {
-    const base = (k: number) => range(0, Math.PI * 2, 40).slice(0, -1).map((a) => [Math.sin(a) * 0.5 * k, Math.cos(a) * 0.98 * k] as const)
-    s.loft([[1.16, -0.05], [1.16, 0.05], [1.04, 0.1]].map(([k, y]) => base(k).map(([x, z]) => V(x, y, z))), { weight: 'edge', crease: 25 })
-    const shell = (a: number, e: number, k = 1) => V(Math.sin(a) * 0.49 * Math.cos(e) * k, 0.08 + 0.46 * Math.sin(e) * k, Math.cos(a) * 0.96 * Math.cos(e) * k)
+    const base = (k: number) => range(0, Math.PI * 2, 56).slice(0, -1).map((a) => [Math.sin(a) * 0.5 * k, Math.cos(a) * 0.98 * k] as const)
+    // the collar starts deep inside the hull, so that only its broad rim is drawn
+    s.loft([[1.24, -0.32], [1.24, 0.1], [1.06, 0.1]].map(([k, y]) => base(k).map(([x, z]) => V(x, y, z))), { weight: 'edge', crease: 25 })
+    const shell = (a: number, e: number, k = 1) => V(Math.sin(a) * 0.49 * Math.cos(e) * k, 0.1 + 0.46 * Math.sin(e) * k, Math.cos(a) * 0.96 * Math.cos(e) * k)
     s.sheet((u, v) => shell(u * Math.PI * 2, (v * Math.PI) / 2, 0.985), 40, 12, 'dome')
     s.sheet((u, v) => shell(u * Math.PI * 2, (v * Math.PI) / 2, 0.97), 40, 12, { silent: true })
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2
-      s.loft(range(0, 1.4, 10).map((e) => [[-0.014, 0.98], [0.014, 0.98], [0.014, 1.04], [-0.014, 1.04]].map(([d, k]) => shell(a, e, k).add(V(Math.cos(a) * d, 0, -Math.sin(a) * d)))), { weight: 'detail', crease: 40 })
-    }
-    for (const e of [0.5, 0.95]) s.line(range(0, Math.PI * 2, 48).slice(0, -1).map((a) => shell(a, e, 1.01)), 'detail', true)
-    s.at([0, 0.53, 0], () => s.lathe([[0.1, -0.02], [0.12, 0.03], [0.05, 0.07], [0.012, 0.1], [0.01, 0.42], [0, 0.42]], { weight: 'edge', sides: 20 }))
+    // few ribs with clear glass between them; they narrow towards the cap, so their edges never run together
+    const RIBS = 8, HALF = 0.17
+    const at = (i: number, k: number) => ((i + 0.5) / RIBS) * Math.PI * 2 + k
+    for (let i = 0; i < RIBS; i++) s.loft(range(0, 1.2, 10).map((e) => [[-HALF, 0.98], [HALF, 0.98], [HALF, 1.015], [-HALF, 1.015]].map(([k, out]) => shell(at(i, k * (0.42 + 0.2 * e)), e, out))), { weight: 'detail', crease: 40 })
+    s.at([0, 0.54, 0], () => s.lathe([[0.2, -0.05], [0.2, 0.02], [0.09, 0.05], [0, 0.05]], { weight: 'edge', sides: 32 }))
+    s.line([V(0, 0.59, 0), V(0, 0.95, 0)], 'edge')
   })
 }
 
 /** Two long tines with a glowing gap between them. */
 function prow(s: Sketch) {
   for (const side of [1, -1]) {
-    const ring = (x: number, w: number, h: number): [number, number][] => [[x + w * 0.5, h], [x + w, 0], [x + w * 0.4, -h * 0.9], [x - w * 0.55, -h * 0.8], [x - w * 0.6, h * 0.75]].map(([a, b]) => [a * side, b])
+    const ring = (x: number, w: number, h: number): [number, number][] => [[x + w * 0.25, h], [x + w, -h * 0.1], [x + w * 0.1, -h], [x - w * 0.6, -h * 0.1]].map(([a, b]) => [a * side, b])
     const tine = new Body([
       { z: 8.0, ring: ring(0.07, 0.012, 0.012) },
       { z: 6.6, ring: ring(0.1, 0.05, 0.05) },
@@ -116,8 +117,7 @@ function prow(s: Sketch) {
       { z: 4.0, ring: ring(0.19, 0.14, 0.15) },
     ])
     tine.draw(s, { weight: 'contour' })
-    for (const z of [4.7, 5.25, 5.9]) tine.seam(s, [[z, 0], [z, 1], [z, 2]], 'detail')
-    tine.seam(s, [[4.35, 0.5], [6.4, 0.5]], 'hair')
+    for (const z of [5.35, 6.3]) tine.seam(s, [[z, 0], [z, 1]], 'detail')
     // cuffs that clasp the tines
     for (const [z, k] of [[4.95, 0.115], [5.75, 0.085]]) s.at([0.128 * side, 0, z], () => s.box(k * 2, k * 2.1, 0.13, { weight: 'edge' }))
   }
@@ -126,7 +126,7 @@ function prow(s: Sketch) {
 
 // ---------------------------------------------------------------- the wings
 
-const WING: [number, number][] = [[0.7, 0.7], [1.25, 0.25], [3.22, 1.35], [3.4, 1.1], [3.4, -0.75], [2.5, -1.2], [1.75, -2.5], [0.7, -3.2]]
+const WING: [number, number][] = [[0.7, 0.7], [1.25, 0.25], [3.6, 1.57], [3.6, -0.75], [2.5, -1.2], [1.75, -2.5], [0.7, -3.2]]
 
 /** A curved blade: wide at the root, bent back to a point. Root along z, height along x. */
 function sickle(s: Sketch, height: number, root: number, sweep: number, o: Solid = {}, seams = true) {
@@ -159,7 +159,6 @@ function wing(s: Sketch) {
     s.at([0, 0.16, 0], () => slab(s, [[1.05, -0.08], [1.3, -0.08], [2.62, 0.68], [2.8, 0.55], [2.8, -0.35], [2.2, -0.9], [1.55, -1.95], [1.05, -2.3]], 0.1, 0.05))
     line([[3.0, 1.12], [3.0, -0.85]], 'detail')
     line([[1.2, -2.6], [2.3, -1.1]], 'hair')
-    line([[1.35, 0.2], [2.95, 1.09]], 'hair')
     for (let i = 0; i < 5; i++) line([[3.04, 0.7 - i * 0.28], [3.2, 0.7 - i * 0.28]], 'hair')
     for (const [x, z] of [[1.6, -2.35], [1.95, -1.88], [2.3, -1.38]]) line([[x, z], [x - 0.22, z + 0.26]], 'detail')
     const top = 0.216
@@ -168,13 +167,12 @@ function wing(s: Sketch) {
     on([[2.25, 0.38], [2.25, -0.75]], 'hair')
     on([[2.55, 0.52], [2.55, -0.52]], 'hair')
     on([[1.3, -1.0], [1.66, -0.8], [1.66, -1.3], [1.3, -1.62]], 'detail', true)
-    on([[2.32, -0.1], [2.5, 0], [2.5, -0.4], [2.32, -0.58]], 'detail', true)
-    on([[1.12, -0.72], [2.74, 0.05]], 'hair')
-    on([[1.85, -0.22], [2.15, -0.08], [2.15, -0.5], [1.85, -0.64]], 'detail', true)
-    for (let i = 0; i < 6; i++) on([[1.86, -0.74 - i * 0.065], [2.12, -0.61 - i * 0.065]], 'hair')
+    on([[2.36, -0.2], [2.48, -0.14], [2.48, -0.44], [2.36, -0.54]], 'detail', true)
+    on([[1.12, -0.86], [2.74, -0.09]], 'hair')
+    on([[1.85, -0.34], [2.13, -0.21], [2.13, -0.54], [1.85, -0.68]], 'detail', true)
+    for (let i = 0; i < 6; i++) on([[1.87, -0.8 - i * 0.065], [2.11, -0.68 - i * 0.065]], 'hair')
     // the stripe that runs out to the engine
-    s.sheet((u, v) => V(lerp(1.2, 2.7, u), top + 0.004, lerp(-0.4, 0.4, u) + v * 0.17), 8, 1, 'ember')
-    on([[1.2, -0.4], [2.7, 0.4], [2.7, 0.57], [1.2, -0.23]], 'detail', true)
+    s.sheet((u, v) => V(lerp(1.2, 2.7, u), top + 0.004, lerp(-0.52, 0.27, u) + v * 0.15), 8, 1, 'ember')
     // running lights along the front edge
     for (let i = 0; i < 6; i++) s.at([1.55 + i * 0.25, 0.14, 0.31 + i * 0.139], () => s.pane('windows', new THREE.PlaneGeometry(0.13, 0.035).rotateX(-Math.PI / 2).rotateY(-0.51)))
   })

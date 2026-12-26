@@ -84,7 +84,7 @@ export class Sketch {
     return this
   }
 
-  /** Everything `fn` adds is covered with a texture of `skins.ts` in this colour. `flat`: it lies on another surface, such as a carpet. */
+  /** Everything `fn` adds is covered with a texture of `skins.ts` in this colour, and draws no lines. `flat`: it lies on another surface, such as a carpet. */
   paint(skin: Skin, hex: string, fn: () => void, flat = false) {
     const before = this.brush, c = new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace)
     this.brush = [SKINS.indexOf(skin) + (flat ? 0.5 : 0), c.r, c.g, c.b]
@@ -118,7 +118,7 @@ export class Sketch {
       this.fill.push(...a.toArray(), ...b.toArray(), ...c.toArray())
       for (let k = 0; k < 3; k++) this.facing.push(n.x, n.y, n.z)
       if (this.brush) for (let k = 0; k < 3; k++) this.paints.push(...this.brush)
-      if (o.silent) continue
+      if (o.silent || this.brush) continue
       for (const [p, q] of [[a, b], [b, c], [c, a]]) {
         const kp = key(p)
         const kq = key(q)
@@ -183,10 +183,6 @@ export class Sketch {
   /** Turned shape: [radius, height] pairs from bottom to top. */
   lathe(profile: [number, number][], o: Solid & { sides?: number } = {}) {
     return this.solid(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(Math.max(r, 1e-5), y)), o.sides ?? 56), o)
-  }
-
-  ball(r: number, o: Solid = {}, detail = 40) {
-    return this.solid(new THREE.SphereGeometry(r, detail, detail / 2), { ...o, crease: o.crease ?? 60 })
   }
 
   /** Round bar between two points. */

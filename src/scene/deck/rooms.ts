@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { archway, moon, type Flat } from './parts'
-import type { Beam, Lamp } from '../lines/surfaceMaterial'
+import type { Lamp } from '../lines/surfaceMaterial'
+import type { Beam } from '../retro/retroMaterial'
 
 type P = [number, number, number]
 /** A cone of light under a lamp: its foot is `reach` below. */
@@ -25,6 +26,8 @@ export type Room = {
   glow: { at: P; reach: number }
   /** the same doorway seen from inside: the middle of its sill, where it faces, and its size for the mouse */
   exit: { at: P; turn: number; size: [number, number] }
+  /** how bright its shadows are, 1 if left out */
+  ambient?: number
   lamps: Lamp[]
   beam: Beam
   cones: Cone[]
@@ -39,7 +42,7 @@ const NEWS = 0.36, NEWS_SIGN = 1.015
 /** The round desk in the middle of the hall. */
 export const DESK = { x: 0.26, z: -0.5 }
 
-const WARM = '#ff6a2c', RED = '#d8371c', PALE = '#f3dcc8'
+const WARM = '#ff6a2c', RED = '#d8371c', PALE = '#f3dcc8', GLOW = '#58c4b6'
 
 export const LOBBY = {
   lamps: [
@@ -53,7 +56,7 @@ export const LOBBY = {
     { at: [10.3, 2.7, 3.2], reach: 6.5, power: 0.8, color: '#ffb070' },
     { at: [-3.4, 3.1, -1.4], reach: 5, power: 0.4, color: WARM },
   ] as Lamp[],
-  beam: { from: [16, 60, -19], to: [1, 0, 2], angle: 24, reach: 84, near: 40, soft: 0.003, power: 1.7, color: PALE } as Beam,
+  beam: { from: [16, 60, -19], to: [1, 0, 2], angle: 24, reach: 84, near: 40, power: 1.7, color: PALE } as Beam,
   cones: [
     { at: [DESK.x, 0.95, DESK.z], top: 0.35, foot: 0.95, reach: 1.7, up: true },
     { at: [10.35, 2.62, 3.2], top: 0.2, foot: 0.95, reach: 2.4 },
@@ -68,12 +71,12 @@ export const LOBBY = {
 }
 
 /** A doorway: the middle of its sill in the lobby, where it faces, and its outline. */
-export type Gate = { at: P; turn: number; shape: Flat; /** the same with few corners, for the lobby */ low: Flat; roll?: number }
+export type Gate = { at: P; turn: number; shape: Flat; roll?: number }
 export const GATES: Record<'upcoming' | 'news' | 'office' | 'quarters', Gate> = {
-  upcoming: { at: [6.7, 0.9, -12], turn: 0, shape: moon(2.9, 5.4), low: moon(2.9, 5.4, 13) },
-  news: { at: onDrum(NEWS, 0), turn: NEWS, shape: archway(3.9, 3, 1.1), low: archway(3.9, 3, 1.1, 3), roll: DRUM.r },
-  office: { at: [-9.9, 4.1, -5], turn: 0, shape: archway(8.2, 3.3, 1.1), low: archway(8.2, 3.3, 1.1, 3) },
-  quarters: { at: [12.8, 0, -7.5], turn: -1.116, shape: archway(3, 3.3, 1.5), low: archway(3, 3.3, 1.5, 4) },
+  upcoming: { at: [6.7, 0.9, -12], turn: 0, shape: moon(2.9, 5.4, 13) },
+  news: { at: onDrum(NEWS, 0), turn: NEWS, shape: archway(3.9, 3, 1.1, 3), roll: DRUM.r },
+  office: { at: [-9.9, 4.1, -5], turn: 0, shape: archway(8.2, 3.3, 1.1, 3) },
+  quarters: { at: [12.8, 0, -7.5], turn: -1.116, shape: archway(3, 3.3, 1.5, 4) },
 }
 /** The walls between the lobby and the rooms. */
 export const THICK = 0.52
@@ -99,12 +102,12 @@ export const ROOMS: Room[] = [
     door: { at: [6.7, 3.9, -11.4], size: [6.6, 6.2] }, glow: { at: [6.7, 0.02, -7.6], reach: 5 },
     exit: { at: [0, 0, -4.5], turn: Math.PI, size: [7, 6.6] },
     lamps: [
-      { at: [0, 3, -17], reach: 17, power: 0.3, color: RED },
-      { at: [1.6, 0.5, -10.6], reach: 6, power: 0.24, color: WARM },
-      { at: [-4.5, 5, -12], reach: 14, power: 0.2, color: PALE },
-      { at: [0, 1.6, -6.4], reach: 6, power: 0.26, color: WARM },
+      { at: [0, 3, -17], reach: 17, power: 0.81, color: RED },
+      { at: [1.6, 0.5, -10.6], reach: 6, power: 0.65, color: WARM },
+      { at: [-4.5, 5, -12], reach: 14, power: 0.54, color: PALE },
+      { at: [0, 1.6, -6.4], reach: 6, power: 0.7, color: WARM },
     ],
-    beam: { from: [7.5, 12, -25], to: [0.4, 0, -7.5], angle: 46, reach: 60, power: 0.32, color: PALE },
+    beam: { from: [7.5, 12, -25], to: [0.4, 0, -7.5], angle: 46, reach: 60, power: 0.86, color: PALE },
     cones: [],
   },
   { // the news room
@@ -113,13 +116,13 @@ export const ROOMS: Room[] = [
     door: { at: [-8.1, 1.75, 0.9], size: [8, 3.5] }, glow: { at: onDrum(NEWS, 0.02, 2.4), reach: 4 },
     exit: leftExit('news', 3.5, 3),
     lamps: [
-      { at: [-3.2, 3.3, -5.6], reach: 6, power: 0.24, color: PALE },
-      { at: [1.7, 3.3, -5.6], reach: 6, power: 0.24, color: PALE },
-      { at: [-4.6, 0.6, -5.2], reach: 6, power: 0.26, color: WARM },
-      { at: [5, 1, -7], reach: 8, power: 0.22, color: WARM },
-      { at: [0, 2.6, -1], reach: 11, power: 0.14, color: PALE },
+      { at: [-3.2, 3.3, -5.6], reach: 6, power: 0.65, color: PALE },
+      { at: [1.7, 3.3, -5.6], reach: 6, power: 0.65, color: PALE },
+      { at: [-4.6, 0.6, -5.2], reach: 6, power: 0.7, color: WARM },
+      { at: [5, 1, -7], reach: 8, power: 0.59, color: WARM },
+      { at: [0, 2.6, -1], reach: 11, power: 0.38, color: PALE },
     ],
-    beam: { from: [5.4, 3.4, -0.6], to: [-1.2, 0.4, -8.4], angle: 78, reach: 24, power: 0.16, color: PALE },
+    beam: { from: [5.4, 3.4, -0.6], to: [-1.2, 0.4, -8.4], angle: 78, reach: 24, power: 0.43, color: PALE },
     cones: [],
   },
   { // the office
@@ -127,13 +130,17 @@ export const ROOMS: Room[] = [
     out: [-9.4, 6.1, -1.4], in: [-8.6, 5.95, -6.8],
     door: { at: [-9.9, 6.6, -4.6], size: [10, 4.6] }, glow: { at: [-9.9, 0.02, -1], reach: 0.01 },
     exit: leftExit('office', 8.2, 3.3),
+    // the screens light this room; what is left of the warm light comes in through the windows
+    ambient: 0.85,
     lamps: [
-      { at: [0.7, 2.6, -7.4], reach: 9, power: 0.3, color: PALE },
-      { at: [-4.2, 0.8, -5], reach: 6, power: 0.24, color: WARM },
-      { at: [3.8, 2.2, -5.4], reach: 7, power: 0.24, color: PALE },
-      { at: [1.4, 0.3, -9.2], reach: 5, power: 0.22, color: RED },
+      { at: [-0.1, 2.6, -7.2], reach: 10, power: 1.5, color: GLOW },
+      { at: [-0.4, 2.7, -4], reach: 6.5, power: 1.25, color: GLOW },
+      { at: [-4.4, 1, -4.6], reach: 6, power: 0.7, color: WARM },
+      { at: [6.3, 2.2, -8.4], reach: 6, power: 0.9, color: WARM },
+      { at: [3.4, 3.3, -4.9], reach: 5, power: 0.8, color: '#ffb070' },
+      { at: [4.6, 2.3, -3.6], reach: 6, power: 0.5, color: GLOW },
     ],
-    beam: { from: [0.8, 4.1, -9.3], to: [0.8, 0, -4.6], angle: 92, reach: 22, power: 0.2, color: PALE },
+    beam: { from: [15, 6, -11], to: [1.5, 0.5, -4.6], angle: 28, reach: 40, power: 1, color: '#ff8f5c' },
     cones: [],
   },
   { // my quarters
@@ -142,13 +149,13 @@ export const ROOMS: Room[] = [
     door: { at: [12.6, 2.6, -7.4], size: [7.6, 5.2] }, glow: { at: [10.6, 0.02, -6.4], reach: 3.4 },
     exit: leftExit('quarters', 3, 3.3),
     lamps: [
-      { at: [4.9, 2.1, -6.3], reach: 6.5, power: 0.3, color: WARM },
-      { at: [1.6, 0.2, -7.4], reach: 4, power: 0.26, color: WARM },
-      { at: [-3, 0.8, -4.4], reach: 5.5, power: 0.26, color: WARM },
-      { at: [-2.4, 2, -7.4], reach: 6, power: 0.16, color: RED },
-      { at: [0, 3, -1], reach: 12, power: 0.18, color: PALE },
+      { at: [4.9, 2.1, -6.3], reach: 6.5, power: 0.81, color: WARM },
+      { at: [1.6, 0.2, -7.4], reach: 4, power: 0.7, color: WARM },
+      { at: [-3, 0.8, -4.4], reach: 5.5, power: 0.7, color: WARM },
+      { at: [-2.4, 2, -7.4], reach: 6, power: 0.43, color: RED },
+      { at: [0, 3, -1], reach: 12, power: 0.49, color: PALE },
     ],
-    beam: { from: [-5.2, 6.4, -15.3], to: [-0.9, 0, -5.8], angle: 40, reach: 40, power: 0.42, color: PALE },
+    beam: { from: [-5.2, 6.4, -15.3], to: [-0.9, 0, -5.8], angle: 40, reach: 40, power: 1.13, color: PALE },
     cones: [{ at: [4.9, 2.28, -6.4], top: 0.17, foot: 0.62, reach: 1.5 }],
   },
 ]

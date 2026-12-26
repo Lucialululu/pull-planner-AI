@@ -79,18 +79,16 @@ export const config = {
   },
   /** the rooms inside the ship */
   deck: {
-    lift: 0.035,
+    lift: 0.3, // how far doorway lines, pictures and letters come forward, clear of the large pixels behind them
     others: 0.45, // brightness of the rooms I am not pointing at
     glass: 0.82,
     glassAwake: 1.25,
     ember: 0.8, // light strips
     emberAwake: 1.25,
-    mark: 0.42, // the hatched doorway under the mouse, relative to other lines
-    cone: 0.34, // beams under lamps
+    mark: 0.42, // the hatched doorway under the mouse
+    cone: 0.75, // beams under lamps
     glow: 0.1, // light on the floor in front of each doorway
     glowAwake: 0.75,
-    boost: 0.26,
-    dim: 0.5, // pictures of characters I do not own
     settle: 4, // how fast the light moves from one room to another
   },
   /**
@@ -101,13 +99,18 @@ export const config = {
   home: { x: 0.9, y: 2.3, z: 17.2, targetX: -0.1, targetY: 7.1, targetZ: -10, fov: 48, aspect: 1.85, near: 16, far: 50, drift: 0.6 },
   upcoming: { x: -6.9, y: 2.0, z: -12, targetX: 1.2, targetY: 3.0, targetZ: -10.5, fov: 57, aspect: 1.85, near: 7, far: 30, drift: 0.35 },
   news: { x: 1.7, y: 1.8, z: -0.3, targetX: 0.8, targetY: 1.85, targetZ: -8.8, fov: 55, aspect: 1.95, near: 5, far: 24, drift: 0.3 },
-  archive: { x: 0.75, y: 2.35, z: 0.1, targetX: 0.35, targetY: 2.05, targetZ: -9, fov: 57, aspect: 1.85, near: 5, far: 24, drift: 0.3 },
+  archive: { x: 1.2, y: 2.0, z: 0.35, targetX: 0.65, targetY: 1.4, targetZ: -10, fov: 55, aspect: 1.85, near: 6, far: 26, drift: 0.3 },
   quarters: { x: 0.6, y: 1.75, z: 0.4, targetX: 1.6, targetY: 1.8, targetZ: -8.6, fov: 56, aspect: 1.95, near: 5, far: 24, drift: 0.25 },
   jump: {
     charge: 0.55, // seconds
     leave: 0.7, // the ship shoots away, part of the run
     run: 2.1,
     arrive: 1.35,
+    // the way out
+    dissolve: 0.75,
+    back: 0.75,
+    emerge: 1.25,
+    pixel: 20, // the largest pixels on the way between the two drawing styles, in CSS pixels
     pull: 2.2, // how far the camera pulls back while charging
     shake: 0.0011,
     speed: 95, // units per second at full speed

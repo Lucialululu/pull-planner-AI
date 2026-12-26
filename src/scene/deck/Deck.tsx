@@ -8,20 +8,22 @@ import { flight, jump, useStage } from '../../state/stage'
 import { makeCosmosMaterial, syncCosmosMaterial } from '../cosmos/cosmosMaterial'
 import { makeLineMaterial, syncLineMaterial } from '../lines/lineMaterial'
 import type { Built } from '../lines/Sketch'
-import { makeSurfaceMaterial, setLamps, syncSurface, throwShadows, type Beam, type Lamp } from '../lines/surfaceMaterial'
+import { setLamps, type Lamp } from '../lines/surfaceMaterial'
 import { places } from '../place'
 import { config } from '../scene.config'
 import { makeLowPicture, LOW_MASK } from '../retro/lowPicture'
-import { makeRetroMaterial } from '../retro/retroMaterial'
+import { makeRetroMaterial, throwShadows, type Beam } from '../retro/retroMaterial'
+import type { Mover } from '../retro/movers'
 import { buildLobby, lobbyMovers } from './buildLobby'
-import { BOARD, BOARDS, buildNews } from './buildNews'
-import { buildUpcoming } from './buildObservatory'
-import { buildOffice, SCREENS, TERMINALS } from './buildOffice'
-import { buildQuarters, QUARTERS } from './buildQuarters'
+import { BOARD, BOARDS, buildNews, newsMovers } from './buildNews'
+import { buildUpcoming, upcomingMovers } from './buildObservatory'
+import { buildOffice, officeMovers, SCREENS, TERMINALS } from './buildOffice'
+import { buildQuarters, QUARTERS, quartersMovers } from './buildQuarters'
 import { doorMark, type Flat } from './parts'
 import { Pictures } from './Pictures'
 import { LOBBY, placed, roomAt, ROOMS, THICK, type Cone, type Sign } from './rooms'
-import { coneShape, Signs } from './Signs'
+import { coneShape, letterPixel, Signs } from './Signs'
+import { StarMap } from './StarMap'
 import { Terminals } from './Terminals'
 import { copyPose, makePose, makeTrack, type Pose } from './track'
 
@@ -72,14 +74,11 @@ function trackTo(from: Pose, goal: Pose, spot: number) {
 }
 
 /** Everything one room is made of. The lobby is the first. */
-function makeZone(built: Built, lamps: Lamp[], beam: Beam, cones: Cone[], signs: Sign[], retro = false) {
-  const lines = makeLineMaterial(), surface = retro ? makeRetroMaterial() : makeSurfaceMaterial()
-  lines.uniforms.uRevealY.value.set(-0.6, 18)
+function makeZone(room: THREE.Matrix4, built: Built, movers: Mover[], { lamps, beam, cones, ambient = 1 }: { lamps: Lamp[]; beam: Beam; cones: Cone[]; ambient?: number }, signs: Sign[] = []) {
+  const surface = makeRetroMaterial(room)
   setLamps(surface, lamps)
   return {
-    built, lines, surface, beam, signs, retro,
-    /** where its things are drawn: in the small picture or in the sharp one */
-    layer: retro ? LOW_MASK : 1,
+    built, movers, surface, beam, signs, ambient,
     glass: makeCosmosMaterial('glass'),
     ember: makeCosmosMaterial('glow', [0.55, 1, -1]),
     cones: cones.map((c) => ({ at: c.at, shape: coneShape(c), up: !!c.up, material: makeCosmosMaterial('glow', [0.7, c.reach, 3]) })),
@@ -91,11 +90,11 @@ function makeZone(built: Built, lamps: Lamp[], beam: Beam, cones: Cone[], signs:
 }
 
 /** Lines that draw themselves into a doorway while the mouse is over it. */
-function makeMark(shape: Flat, step: number, roll?: number, lift = config.deck.lift) {
-  const { lines, high } = doorMark(shape, step, roll)
+function makeMark(shape: Flat, roll?: number) {
+  const { lines, high } = doorMark(shape, 0.32, roll)
   const material = makeLineMaterial()
   material.uniforms.uRevealY.value.set(0, high)
-  return { lines, material, lift }
+  return { lines, material }
 }
 function Mark({ lines, material }: ReturnType<typeof makeMark>) {
   return <mesh geometry={lines} material={material} frustumCulled={false} renderOrder={11} raycast={() => null} />
@@ -104,23 +103,23 @@ function Mark({ lines, material }: ReturnType<typeof makeMark>) {
 function useDeck() {
   return useMemo(() => {
     const t0 = performance.now()
-    const builders = [buildUpcoming, buildNews, buildOffice, buildQuarters]
-    const zones = [makeZone(buildLobby(), LOBBY.lamps, LOBBY.beam, LOBBY.cones, [], true), ...ROOMS.map((r, i) => makeZone(builders[i](), r.lamps, r.beam, r.cones, i === 1 ? TITLES : []))]
+    const builders = [[buildUpcoming, upcomingMovers], [buildNews, newsMovers], [buildOffice, officeMovers], [buildQuarters, quartersMovers]] as const
+    const zones = [makeZone(PLACED[0], buildLobby(), lobbyMovers(), LOBBY), ...ROOMS.map((r, i) => makeZone(PLACED[i + 1], builders[i][0](), builders[i][1](), r, i === 1 ? TITLES : []))]
     const doors = ROOMS.map(({ glow, gate }) => ({
-      mark: makeMark(gate.low, 0.32, gate.roll, 0.3),
+      mark: makeMark(gate.shape, gate.roll),
       material: makeCosmosMaterial('glow', [0.13, glow.reach, 1]),
       shape: new THREE.PlaneGeometry(glow.reach * 2, glow.reach * 2).rotateX(-Math.PI / 2).translate(0, 0, -glow.reach * 0.55),
-      light: { level: 1, on: 0, shown: 1, lift: 0.3 },
+      light: { level: 1, on: 0, shown: 1 },
     }))
-    if (import.meta.env.DEV) console.info(`rooms: ${zones.map((z) => z.built.segments).join(' + ')} line segments, built in ${Math.round(performance.now() - t0)} ms`)
+    if (import.meta.env.DEV) console.info(`rooms: ${zones.map((z) => z.built.fill.getAttribute('position').count / 3).join(' + ')} triangles, built in ${Math.round(performance.now() - t0)} ms`)
     // the same doorways from inside
     const exits = ROOMS.map(({ gate }) => ({
-      mark: makeMark(gate.shape, 0.09, gate.roll && THICK - gate.roll),
+      mark: makeMark(gate.shape, gate.roll && THICK - gate.roll),
       material: makeCosmosMaterial('glow', [0.13, 2.4, 1]),
       shape: new THREE.PlaneGeometry(4.8, 4.8).rotateX(-Math.PI / 2).translate(0, 0, -2.4 * 0.55),
       on: 0,
     }))
-    return { zones, doors, exits, movers: lobbyMovers(), chunky: makeLowPicture() }
+    return { zones, doors, exits, chunky: makeLowPicture() }
   }, [])
 }
 /** Which room a sign of the lobby belongs to. */
@@ -129,11 +128,11 @@ const signsOf = (i: number) => LOBBY.signs.filter((s) => (i === 3 ? s.text === '
 /** The lobby and the four rooms behind its doorways. */
 export function Deck() {
   const group = useRef<THREE.Group>(null!)
-  const { zones, doors, exits, movers, chunky } = useDeck()
-  const moving = useRef<(THREE.Group | null)[]>([])
+  const { zones, doors, exits, chunky } = useDeck()
+  const moving = useRef(zones.map((): (THREE.Group | null)[] => []))
   const gl = useThree((s) => s.gl)
 
-  // nothing in the rooms moves, so their shadows are drawn once
+  // only small things move, and they throw no shadows, so these are drawn once
   useLayoutEffect(() => {
     const targets = zones.map((z) => throwShadows(gl, z.surface, z.beam, [z.built.fill]))
     return () => targets.forEach((t) => t.dispose())
@@ -164,8 +163,8 @@ export function Deck() {
           track(flight.t, now)
         } else copyPose(goal, now)
 
-        // out of the jump: the view of the lobby is as wide as the one of the lines, then closes in and turns upright
-        const arriving = jump.mode === 'arrive'
+        // out of the jump, and backwards into it: the view of the lobby is as wide as the one of the lines, then closes in and turns upright
+        const arriving = jump.mode === 'arrive' || jump.mode === 'dissolve'
         const wide = arriving ? 1 - THREE.MathUtils.smootherstep(Math.pow(jump.open, 0.62), 0, 1) : 0
         const drift = now.drift * (arriving ? jump.open : 1)
         camera.quaternion.setFromEuler(turn.set(now.pitch, now.yaw, 0))
@@ -183,15 +182,17 @@ export function Deck() {
         const time = still.matches ? 0 : f.time
         const ease = (speed: number) => (still.matches ? 1 : 1 - Math.exp(-speed * f.dt))
         chunky.fit(f.size, f.dpr)
-        movers.forEach((m, i) => { const o = moving.current[i]; if (o) m.move(time, o) })
-        const sync = (m: THREE.ShaderMaterial, retro = false) => {
-          syncCosmosMaterial(m, retro ? 1 : f.dpr)
-          if (retro) { m.uniforms.uSnap.value.copy(chunky.low).multiplyScalar(0.5); m.uniforms.uGrain.value = 0.25 }
+        letterPixel.value = Math.max(1, f.size.y / chunky.low.y / 2)
+        zones.forEach((z, i) => z.movers.forEach((m, j) => { const o = moving.current[i][j]; if (o) m.move(time, o) }))
+        const sync = (m: THREE.ShaderMaterial) => {
+          syncCosmosMaterial(m, 1)
+          m.uniforms.uSnap.value.copy(chunky.low).multiplyScalar(0.5)
+          m.uniforms.uGrain.value = 0.25
           m.uniforms.uTime.value = time * config.cosmos.drift * 3
         }
-        const mark = ({ material, lift }: ReturnType<typeof makeMark>, on: number) => {
+        const mark = ({ material }: ReturnType<typeof makeMark>, on: number) => {
           material.visible = on > 0.01
-          syncLineMaterial(material, near, far, lift, f)
+          syncLineMaterial(material, near, far, c.lift, f)
           material.uniforms.uReveal.value = on
           material.uniforms.uGain.value = c.mark
         }
@@ -202,27 +203,24 @@ export function Deck() {
           // in the lobby the room I point at is bright and the others step back
           z.level += ((i && pointing && pointing !== i ? c.others : 1) - z.level) * ease(c.settle)
           const show = z.level * f.reveal
-          syncLineMaterial(z.lines, near, far, c.lift, f)
-          z.lines.uniforms.uReveal.value = f.reveal
-          z.lines.uniforms.uGain.value = z.level * (1 + c.boost * z.awake)
-          syncSurface(z.surface, near, far * 1.25, f.reveal * lerp(z.level, 1, 0.4) * (1 + 0.5 * z.awake), f.dpr)
-          if (z.retro) {
-            const u = z.surface.uniforms
-            u.uSnap.value.copy(chunky.low).multiplyScalar(0.5)
-            u.uAmbient.value = config.retro.ambient
-            u.uHaze.value.setStyle(config.retro.haze, THREE.LinearSRGBColorSpace)
-          }
-          for (const m of [z.glass, z.ember]) sync(m, z.retro)
+          const u = z.surface.uniforms
+          u.uNear.value = near
+          u.uFar.value = far * 1.25
+          u.uGain.value = f.reveal * lerp(z.level, 1, 0.4) * (1 + 0.5 * z.awake)
+          u.uSnap.value.copy(chunky.low).multiplyScalar(0.5)
+          u.uAmbient.value = config.retro.ambient * z.ambient
+          u.uHaze.value.setStyle(config.retro.haze, THREE.LinearSRGBColorSpace)
+          for (const m of [z.glass, z.ember]) sync(m)
           z.art.value = show
           z.light.level = show * 0.96
           // from the lobby one would see only a piece of the letters on the news boards
           z.light.shown += ((where === i ? 1 : 0) - z.light.shown) * ease(c.settle)
           z.glass.uniforms.uGain.value = config.cosmos.gain * lerp(c.glass, c.glassAwake, z.awake) * show
           z.ember.uniforms.uGain.value = lerp(c.ember, c.emberAwake, z.awake) * show
-          for (const k of z.cones) { sync(k.material, z.retro); k.material.uniforms.uGain.value = c.cone * (z.retro ? 2.2 : 1) * show }
+          for (const k of z.cones) { sync(k.material); k.material.uniforms.uGain.value = c.cone * show }
           if (!i) return
           const d = doors[i - 1]
-          sync(d.material, true)
+          sync(d.material)
           d.material.uniforms.uGain.value = config.cosmos.gain * lerp(c.glow, c.glowAwake, z.awake) * f.reveal
           // the names over the doorways are for the lobby
           d.light.shown += ((where ? 0 : 1) - d.light.shown) * ease(c.settle)
@@ -238,7 +236,7 @@ export function Deck() {
       },
     })
     return () => void places.delete('inside')
-  }, [zones, doors, exits, movers, chunky])
+  }, [zones, doors, exits, chunky])
   useLayoutEffect(() => chunky.dispose, [chunky])
 
   const navigate = useNavigate()
@@ -260,22 +258,21 @@ export function Deck() {
   return (
     <group ref={group}>
       <primitive object={chunky.quad} />
-      {movers.map(({ built: { fill, panes } }, i) => (
-        <group key={i} ref={(o) => { moving.current[i] = o }}>
-          {!!fill.getAttribute('position').count && <mesh layers-mask={LOW_MASK} geometry={fill} material={zones[0].surface} frustumCulled={false} raycast={() => null} />}
-          {panes.ember && <mesh layers-mask={LOW_MASK} geometry={panes.ember} material={zones[0].ember} frustumCulled={false} raycast={() => null} />}
-        </group>
-      ))}
       {zones.map((z, i) => {
         const room = i ? ROOMS[i - 1] : null
-        const { panes, fill, lines } = z.built
+        const { panes, fill } = z.built
         return (
           <group key={VIEWS[i]} position={room?.at} rotation-y={room?.turn ?? 0}>
-            {panes.glass && <mesh layers-mask={z.layer} geometry={panes.glass} material={z.glass} frustumCulled={false} renderOrder={-5} raycast={() => null} />}
-            <mesh layers-mask={z.layer} geometry={fill} material={z.surface} frustumCulled={false} raycast={() => null} />
-            {panes.ember && <mesh layers-mask={z.layer} geometry={panes.ember} material={z.ember} frustumCulled={false} raycast={() => null} />}
-            {!z.retro && <mesh geometry={lines} material={z.lines} frustumCulled={false} renderOrder={10} raycast={() => null} />}
-            {z.cones.map((k, j) => <mesh key={j} layers-mask={z.layer} geometry={k.shape} material={k.material} position={k.at} rotation-x={k.up ? Math.PI : 0} renderOrder={5} raycast={() => null} />)}
+            {panes.glass && <mesh layers-mask={LOW_MASK} geometry={panes.glass} material={z.glass} frustumCulled={false} renderOrder={-5} raycast={() => null} />}
+            <mesh layers-mask={LOW_MASK} geometry={fill} material={z.surface} frustumCulled={false} raycast={() => null} />
+            {panes.ember && <mesh layers-mask={LOW_MASK} geometry={panes.ember} material={z.ember} frustumCulled={false} raycast={() => null} />}
+            {z.movers.map(({ built: { fill, panes } }, j) => (
+              <group key={j} ref={(o) => { moving.current[i][j] = o }}>
+                {!!fill.getAttribute('position').count && <mesh layers-mask={LOW_MASK} geometry={fill} material={z.surface} frustumCulled={false} raycast={() => null} />}
+                {panes.ember && <mesh layers-mask={LOW_MASK} geometry={panes.ember} material={z.ember} frustumCulled={false} raycast={() => null} />}
+              </group>
+            ))}
+            {z.cones.map((k, j) => <mesh key={j} layers-mask={LOW_MASK} geometry={k.shape} material={k.material} position={k.at} rotation-x={k.up ? Math.PI : 0} renderOrder={5} raycast={() => null} />)}
             <Signs signs={z.signs} light={z.light} />
             {i === 0 && doors.map((d, j) => {
               const { door, glow, gate: { turn } } = ROOMS[j]
@@ -293,13 +290,14 @@ export function Deck() {
             ))}
             {room && (
               <>
-                <mesh geometry={exits[i - 1].shape} material={exits[i - 1].material} position={[room.exit.at[0], 0.012, room.exit.at[2]]} rotation-y={room.exit.turn} renderOrder={5} raycast={() => null} />
+                <mesh layers-mask={LOW_MASK} geometry={exits[i - 1].shape} material={exits[i - 1].material} position={[room.exit.at[0], 0.012, room.exit.at[2]]} rotation-y={room.exit.turn} renderOrder={5} raycast={() => null} />
                 <group position={room.exit.at} rotation-y={room.exit.turn}>
                   <Mark {...exits[i - 1].mark} />
                   <mesh visible={false} position={[0, room.exit.size[1] / 2, 0.25]} {...hit(i, 'lobby', () => void navigate('/'))}><planeGeometry args={room.exit.size} /></mesh>
                 </group>
               </>
             )}
+            {i === 3 && <StarMap level={z.art} />}
             {i === 3 && <Terminals slots={TERMINALS} level={z.art} />}
             {i === 3 && <Pictures slots={SCREENS} pick="newest" level={z.art} />}
             {i === 4 && <Pictures slots={QUARTERS} pick="mine" level={z.art} />}

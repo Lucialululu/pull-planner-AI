@@ -18,7 +18,7 @@ async function open(query, viewport = { width: 1440, height: 900 }, options = {}
   page.on('pageerror', (e) => { failed = true; console.log('[page error]', e.message) })
   page.on('console', (m) => {
     if (m.type() === 'error') { failed = true; console.log('[error]', m.text().slice(0, 1500)) }
-    else if (m.text().includes('segments')) console.log(m.text())
+    else if (m.text().includes('triangles')) console.log(m.text())
   })
   await page.goto(`${base}/${query}`, { waitUntil: 'networkidle' })
   await page.addStyleTag({ content: '[id^="leva"], .leva-c-kWgxhW { display: none !important }' })

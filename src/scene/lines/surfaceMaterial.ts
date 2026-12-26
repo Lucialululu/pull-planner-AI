@@ -2,15 +2,12 @@ import * as THREE from 'three'
 import { config } from '../scene.config'
 
 export type Lamp = { at: [number, number, number]; reach: number; power: number; color?: string }
-/** One strong light that throws shadows. It never moves, so its shadows are drawn once. `near`: nothing stands closer to it; `soft`: how wide the edges of its shadows are, as a part of its picture. */
-export type Beam = { from: [number, number, number]; to: [number, number, number]; angle: number; power: number; reach: number; color?: string; near?: number; soft?: number }
 
 const LAMPS = 6
 
 /**
  * The dark side of the drawing: what lies between the lines. Nearly black, but
- * each face catches a little of the light in its room, far things sink into a
- * warm haze, and one beam per room throws real shadows.
+ * each face catches a little light, and far things sink into a warm haze.
  */
 export function makeSurfaceMaterial() {
   return new THREE.ShaderMaterial({
@@ -29,11 +26,6 @@ export function makeSurfaceMaterial() {
       uGrain: { value: 0 },
       uLamp: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, 0, 0, 1)) },
       uLampColor: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
-      uBeam: { value: new THREE.Matrix4() },
-      uBeamAt: { value: new THREE.Vector4(0, 0, 0, 1) },
-      uBeamColor: { value: new THREE.Vector3() },
-      uSoft: { value: 0.0036 },
-      uShadow: { value: null as THREE.Texture | null },
     },
     vertexShader: /* glsl */ `
       varying vec3 vAt, vLocal, vFace, vLocalFace;
@@ -46,12 +38,10 @@ export function makeSurfaceMaterial() {
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uShade, uHaze, uBeamColor;
-      uniform float uNear, uFar, uGain, uGrain, uGrainSize, uSoft;
-      uniform vec4 uLamp[${LAMPS}], uBeamAt;
+      uniform vec3 uShade, uHaze;
+      uniform float uNear, uFar, uGain, uGrain, uGrainSize;
+      uniform vec4 uLamp[${LAMPS}];
       uniform vec3 uLampColor[${LAMPS}];
-      uniform mat4 uBeam;
-      uniform sampler2D uShadow;
       varying vec3 vAt, vLocal, vFace, vLocalFace;
 
       float hash(vec2 p) {
@@ -64,7 +54,7 @@ export function makeSurfaceMaterial() {
         vec3 toEye = cameraPosition - vAt;
         float dist = length(toEye);
         toEye /= dist;
-        // walls are seen from both sides; the light belongs to the side that is looked at
+        // some faces are seen from both sides; the light belongs to the side that is looked at
         float turn = dot(vFace, toEye) < 0.0 ? -1.0 : 1.0;
         vec3 n = normalize(vFace) * turn;
         vec3 m = normalize(vLocalFace) * turn;
@@ -72,33 +62,12 @@ export function makeSurfaceMaterial() {
         // a soft light from above, and a little more on faces turned to the right
         vec3 c = uShade * (0.62 + 0.34 * n.y + 0.16 * n.x);
 
-        // lamps are fixed to their room, so they are worked out in its own space
+        // lamps are fixed to the ship, so they are worked out in its own space
         for (int i = 0; i < ${LAMPS}; i++) {
           vec3 d = uLamp[i].xyz - vLocal;
           float l = length(d);
           float near = max(0.0, 1.0 - l / uLamp[i].w);
           c += uLampColor[i] * near * near * (0.18 + 0.82 * max(0.0, dot(m, d / max(l, 0.001))));
-        }
-
-        // the beam, with a soft edge to its shadows
-        vec4 s = uBeam * vec4(vLocal, 1.0);
-        if (s.w > 0.0) {
-          vec3 p = s.xyz / s.w;
-          vec3 d = uBeamAt.xyz - vLocal;
-          float l = length(d);
-          float facing = max(0.0, dot(m, d / l));
-          float edge = 1.0 - smoothstep(0.72, 1.0, length(p.xy * 2.0 - 1.0));
-          if (edge * facing > 0.0 && p.z < 1.0) {
-            float a = hash(gl_FragCoord.xy) * 6.283;
-            mat2 r = mat2(cos(a), -sin(a), sin(a), cos(a));
-            float lit = 0.0;
-            for (int i = 0; i < 12; i++) {
-              float k = (float(i) + 0.5) / 12.0;
-              vec2 o = r * vec2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * sqrt(k) * uSoft;
-              lit += step(p.z - 0.0006, texture2D(uShadow, p.xy + o).r);
-            }
-            c += uBeamColor * edge * facing * lit / 12.0 * max(0.0, 1.0 - l / uBeamAt.w);
-          }
         }
 
         c = mix(c, uHaze, smoothstep(uNear, uFar, dist) * 0.8);
@@ -112,7 +81,8 @@ export function makeSurfaceMaterial() {
   })
 }
 
-const screen = (hex: string, power: number) => { const c = new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace); return new THREE.Vector3(c.r, c.g, c.b).multiplyScalar(power) }
+/** A colour as it appears on screen, as light of some strength. */
+export const screen = (hex: string, power: number) => { const c = new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace); return new THREE.Vector3(c.r, c.g, c.b).multiplyScalar(power) }
 
 export function setLamps(m: THREE.ShaderMaterial, lamps: Lamp[]) {
   lamps.slice(0, m.uniforms.uLamp.value.length).forEach((l, i) => {
@@ -130,32 +100,4 @@ export function syncSurface(m: THREE.ShaderMaterial, near: number, far: number, 
   u.uGain.value = gain
   u.uGrain.value = c.grain
   u.uGrainSize.value = Math.max(1, Math.round(config.cosmos.grainSize * dpr))
-}
-
-/** Draws once what the beam can see; everything else lies in its shadow. */
-export function throwShadows(gl: THREE.WebGLRenderer, m: THREE.ShaderMaterial, beam: Beam, shapes: THREE.BufferGeometry[]) {
-  const size = 1536
-  const target = new THREE.WebGLRenderTarget(size, size, { depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType) })
-  const eye = new THREE.PerspectiveCamera(beam.angle, 1, beam.near ?? 1.5, beam.reach)
-  eye.position.set(...beam.from)
-  // straight down needs another idea of what is up
-  if (Math.abs(beam.from[0] - beam.to[0]) + Math.abs(beam.from[2] - beam.to[2]) < 0.1) eye.up.set(0, 0, -1)
-  eye.lookAt(...beam.to)
-  eye.updateMatrixWorld()
-  const plain = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false })
-  const scene = new THREE.Scene()
-  for (const g of shapes) { const mesh = new THREE.Mesh(g, plain); mesh.frustumCulled = false; scene.add(mesh) }
-  const before = gl.getRenderTarget()
-  gl.setRenderTarget(target)
-  gl.clear()
-  gl.render(scene, eye)
-  gl.setRenderTarget(before)
-  plain.dispose()
-  const u = m.uniforms
-  u.uShadow.value = target.depthTexture
-  u.uBeam.value.makeTranslation(0.5, 0.5, 0.5).scale(new THREE.Vector3(0.5, 0.5, 0.5)).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse)
-  u.uSoft.value = beam.soft ?? 0.0036
-  u.uBeamAt.value.set(...beam.from, beam.reach)
-  u.uBeamColor.value.copy(screen(beam.color ?? config.surface.light, beam.power))
-  return target
 }

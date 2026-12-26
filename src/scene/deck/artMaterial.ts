@@ -1,26 +1,25 @@
 import * as THREE from 'three'
 import { outline, type Slot } from './parts'
 
-/** Splash art inside a frame: its own colours when owned, grey and dim when not. Nothing else touches it. */
+/** Splash art inside a frame: its own colours, and nothing else touches it. */
 export function makeArtMaterial(level: { value: number }) {
   return new THREE.ShaderMaterial({
-    uniforms: { uMap: { value: null }, uOwned: { value: 0 }, uDim: { value: 0.5 }, /* the pictures of a room dim with the room */ uLevel: level },
+    uniforms: { uMap: { value: null }, /* the pictures of a room dim with the room */ uLevel: level },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       void main() {
         vUv = uv;
         vec4 p = modelViewMatrix * vec4(position, 1.0);
-        // lines are moved towards the eye; the picture a little more, so it covers the emblem behind it
-        p.xyz *= 1.0 - 0.07 / max(length(p.xyz), 0.1);
+        // a little towards the eye, clear of the large pixels of the case behind it
+        p.xyz *= 1.0 - 0.14 / max(length(p.xyz), 0.1);
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uMap; uniform float uOwned, uDim, uLevel; varying vec2 vUv;
+      uniform sampler2D uMap; uniform float uLevel; varying vec2 vUv;
       void main() {
         vec4 t = texture2D(uMap, vUv);
         // on screen values, so the picture has the same tones as on the pages
-        vec3 c = pow(t.rgb, vec3(1.0 / 2.2)) * t.a;
-        c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))) * uDim, c, uOwned) * uLevel;
+        vec3 c = pow(t.rgb, vec3(1.0 / 2.2)) * t.a * uLevel;
         gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0);
         #include <colorspace_fragment>
       }`,

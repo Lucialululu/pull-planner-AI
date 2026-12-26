@@ -65,6 +65,15 @@ export function Ship() {
           b.rotation.set(c.pitch - f.my * c.lean * 0.6, c.yaw + Math.sin(t * c.swingSpeed) * c.swing + f.mx * c.lean, c.roll + Math.sin(t * 0.31) * 0.03 - f.mx * c.lean * 0.6)
         }
 
+        // out of the jump: the camera falls back from the ship, and the lens closes
+        let far = 0
+        if (jump.mode === 'emerge') {
+          const e = 1 - Math.pow(1 - jump.emerge, 3), z = camera.position.z
+          camera.fov = THREE.MathUtils.lerp(104, c.fov, e)
+          camera.position.z = THREE.MathUtils.lerp(5.5, z, e)
+          far = camera.position.z - z
+          b.rotation.z += (1 - e) * 0.9
+        }
         // the jump: the camera pulls back, the ship turns its nose away and shoots off
         const { charge, leave } = jump.mode ? jump : { charge: 0, leave: 0 }
         let gone = 0
@@ -81,9 +90,9 @@ export function Ship() {
         }
         const awake = Math.max(f.awake, charge)
 
-        syncLineMaterial(lines, c.near * back + gone, c.far * back + gone, c.lift, f)
+        syncLineMaterial(lines, Math.max(1, c.near * back + gone + far), c.far * back + gone + far, c.lift, f)
         lines.uniforms.uReveal.value = f.reveal
-        syncSurface(skin, c.near * back + gone, 90, 1 - THREE.MathUtils.smoothstep(leave, 0.86, 1), f.dpr)
+        syncSurface(skin, Math.max(1, c.near * back + gone + far), 90, 1 - THREE.MathUtils.smoothstep(leave, 0.86, 1), f.dpr)
         lines.uniforms.uGain.value = (1 + c.boost * awake) * (1 - THREE.MathUtils.smoothstep(leave, 0.86, 1))
         for (const m of [sky, windows, dome, ember, engines, plume]) {
           syncCosmosMaterial(m, f.dpr)

@@ -142,7 +142,7 @@ export function Tunnel() {
       prepare(camera, f) {
         const c = config.jump
         const pace = jump.speed * (1 + 0.9 * jump.rush)
-        travel += c.speed * pace * f.dt
+        travel += c.speed * pace * f.dt * (jump.out ? -1 : 1)
         camera.fov = jumpFov()
         camera.far = LENGTH + 10
         camera.position.set(0, 0, 0)
@@ -183,5 +183,5 @@ export function Tunnel() {
 /** The view widens as speed builds, and once more in the rush at the end. The ship is seen through the same lens while it leaves. */
 export const jumpFov = () => {
   const { lerp, smootherstep } = THREE.MathUtils, c = config.jump
-  return lerp(lerp(config.ship.fov, c.fov, smootherstep(jump.speed, 0, 1)), c.rush, jump.mode === 'arrive' ? 1 : jump.rush)
+  return lerp(lerp(config.ship.fov, c.fov, smootherstep(jump.speed, 0, 1)), c.rush, jump.mode === 'arrive' || jump.mode === 'dissolve' ? 1 : jump.rush)
 }

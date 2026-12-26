@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 
 /** Small textures for the low-poly rooms, worked out here so that nothing is borrowed. Each is a grey pattern; the colour comes from the shape. */
-export const SKINS = ['plain', 'panel', 'tile', 'metal', 'cloth', 'carpet', 'leaf', 'bark', 'ribs', 'crate', 'ceiling'] as const
+export const SKINS = ['plain', 'panel', 'tile', 'metal', 'cloth', 'carpet', 'leaf', 'bark', 'ribs', 'crate', 'ceiling', 'cork', 'light'] as const
 export type Skin = (typeof SKINS)[number]
 /** Texels per metre. */
-export const DENSITY: Record<Skin, number> = { plain: 16, panel: 16, tile: 12, metal: 16, cloth: 20, carpet: 14, leaf: 24, bark: 24, ribs: 16, crate: 40, ceiling: 12 }
+export const DENSITY: Record<Skin, number> = { plain: 16, panel: 16, tile: 12, metal: 16, cloth: 20, carpet: 14, leaf: 24, bark: 24, ribs: 16, crate: 40, ceiling: 12, cork: 20, light: 16 }
 
 const N = 64
 const hash = (x: number, y: number, k = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v) }
@@ -56,6 +56,8 @@ const DRAW: Record<Skin, (x: number, y: number) => number> = {
     return (rim ? 1.1 : v % 6 < 2 && u > 8 && u < 23 ? 0.6 : 0.85) * worn(x, y, 17)
   },
   ceiling: (x, y) => { const u = x % 32, v = y % 32; return u < 3 || v < 3 ? (u === 2 || v === 2 ? 1.35 : 1.1) : 0.72 * worn(x, y, 19) },
+  cork: (x, y) => 0.8 + 0.3 * hash(x, y, 21) - (hash(x >> 1, y >> 1, 22) > 0.86 ? 0.3 : 0),
+  light: () => 1, // shines by itself: lamps, displays
 }
 
 let made: THREE.DataArrayTexture | null = null

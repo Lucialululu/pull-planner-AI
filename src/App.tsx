@@ -9,7 +9,7 @@ import { Review } from './pages/Review'
 import { Coming, Upcoming } from './pages/Upcoming'
 import { useRoster } from './roster/store'
 import Stage from './scene/Stage'
-import { scrollToPage, trackMouse } from './state/input'
+import { trackMouse } from './state/input'
 import { pageTop, spotOf } from './state/spots'
 import { show, skip, study, useStage } from './state/stage'
 import { Cursor } from './ui/Cursor'
@@ -18,9 +18,6 @@ const DevPanel = import.meta.env.DEV ? lazy(() => import('./scene/DevPanel')) : 
 
 /** Without WebGL everything still works, only the drawings are missing. */
 const canDraw = !!document.createElement('canvas').getContext('webgl2')
-
-/** What waits below the scene, for the lobby and for each room. */
-const BELOW = ['What’s new', 'See the banners', 'Read the news', 'Browse everyone', 'Roster and pulls']
 
 /** A room starts with its scene; pages further in start with their text. Going back or forward returns to where I was. The browser's own way fails when the pages differ in height. */
 const places = new Map<string, number>()
@@ -57,13 +54,6 @@ function useScroll() {
     return () => window.removeEventListener('pagehide', leave)
   }, [])
   return veil
-}
-
-/** Leads down to the page. While the camera is on its way it steps back. */
-function Down() {
-  const spot = spotOf(useLocation().pathname)
-  const here = useStage((s) => s.settled)
-  return <div className="down" data-here={here}><button type="button" className="box-button cut lead" onClick={scrollToPage}>{BELOW[spot]}</button></div>
 }
 
 function Missing() {
@@ -108,7 +98,6 @@ export function App() {
             <NavLink to="/mine">My characters</NavLink>
             <JobNote />
           </nav>
-          {canDraw && place === 'inside' && !jumping && <Down />}
           <Routes>
             <Route path="/" element={<Home drawn={canDraw} />} />
             <Route path="/characters/:id?" element={<Characters />} />
