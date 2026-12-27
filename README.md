@@ -7,7 +7,7 @@
 # <img src="./public/favicon.svg" alt="" width="34" align="top"/> Pull planner
 
 **Board the ship. See who is worth your jades.**
-A roster and pull adviser for *Honkai: Star Rail*, inside a spaceship you can walk around in. It runs only on your own computer.
+A roster and pull adviser for *Honkai: Star Rail*, inside a spaceship you can fly around in. It runs only on your own computer.
 
 ![Node 23.6+](https://img.shields.io/badge/Node-23.6%2B-f0683a?style=flat-square&logo=nodedotjs&logoColor=white&labelColor=0b0807)
 ![React 19](https://img.shields.io/badge/React-19-b5aba4?style=flat-square&logo=react&logoColor=white&labelColor=0b0807)
@@ -19,15 +19,15 @@ A roster and pull adviser for *Honkai: Star Rail*, inside a spaceship you can wa
 **[Quick start](#quick-start)** · [Look around](#look-around) · [Is this one worth it?](#is-this-one-worth-it) · [In the terminal](#in-the-terminal) · [How it works](#how-it-works) · [Privacy](#privacy) · [Development](#development)
 
 <div align="center">
-  <a href="./video/out/pull-planner.mp4"><img src="./video/out/pull-planner.webp" alt="The trailer: boarding the ship, warping into the lobby, ticking off characters, putting a team together, the verdict Skip for Robin • Summeretto, and back out into space" width="100%"/></a>
+  <a href="./video/out/pull-planner.mp4"><img src="./video/out/pull-planner.webp" alt="The trailer: boarding the ship, warping into the control room, ticking off characters, putting a team together, the verdict Skip for Robin • Summeretto, climbing to the telescope, flying to a planet, and back out into space" width="100%"/></a>
   <br/><b><a href="./video/out/pull-planner.mp4">Watch the trailer with sound</a></b>
 </div>
 
 <div align="center">
 
-| **4 rooms** | **E0 to E6** | **Leaks kept apart** | **0 API keys** |
+| **5 places** | **E0 to E6** | **Leaks kept apart** | **0 API keys** |
 |:---:|:---:|:---:|:---:|
-| one for each part of the app | odds for a new character, a light cone or an eidolon | each with its source and how reliable it is | it uses the Claude plan you already have |
+| to fly to, each with its own page | odds for a new character, a light cone or an eidolon | each with its source and how reliable it is | it uses the Claude plan you already have |
 
 </div>
 
@@ -64,20 +64,20 @@ Open <http://127.0.0.1:4173> and press **Board**. Under **All characters**, choo
 
 <table>
   <tr>
-    <td width="50%"><img src="./docs/img/lobby.webp" alt="The lobby: a round window to the stars, and doorways to four rooms"/></td>
-    <td width="50%"><img src="./docs/img/observatory.webp" alt="The observatory: a large telescope under a glass dome"/></td>
+    <td width="50%"><img src="./docs/img/control-room.webp" alt="The control room: a pilot's chair, two banks of screens, a hatch in the ceiling, and two planets in the window"/></td>
+    <td width="50%"><img src="./docs/img/climb.webp" alt="The camera looks up, climbs through the lit hatch and arrives at a large telescope under a glass dome"/></td>
   </tr>
   <tr>
-    <td><b>Walk through the ship.</b> Every doorway in the lobby leads to a room. Scroll down in a room for its page.</td>
-    <td><b>Look ahead.</b> The observatory leads to <b>Upcoming</b>: what runs now, what is announced, and how long until then.</td>
+    <td><b>Take the controls.</b> The warp ends in the control room. Point at something to see its name, and click to go there. Scroll down for the page.</td>
+    <td><b>Climb up.</b> The hatch in the ceiling leads to the telescope and to <b>Upcoming</b>: what runs now, what is announced, and how long until then.</td>
   </tr>
   <tr>
-    <td><img src="./docs/img/control-room.webp" alt="The control room: a curved desk with a large star map and portraits on the monitors"/></td>
-    <td><img src="./docs/img/quarters.webp" alt="The quarters: a bed, a round window, a cat robot and three character posters on the wall"/></td>
+    <td><img src="./docs/img/planet.webp" alt="The camera flies out of the window to a bright planet with rings"/></td>
+    <td><img src="./docs/img/screens.webp" alt="Three screens up close: a planet cut open, a flight path, and a radar in the desk"/></td>
   </tr>
   <tr>
-    <td><b>Take the controls.</b> The control room leads to <b>All characters</b>.</td>
-    <td><b>Make yourself at home.</b> The quarters lead to <b>My characters</b>. The posters are characters you own.</td>
+    <td><b>Fly out.</b> The bright planet is the <b>News</b>. The torn, hazy one next to it is <b>Leaks</b>, so you never mix them up.</td>
+    <td><b>Lean in.</b> The screens on the left lead to <b>All characters</b>, the ones on the right to <b>My characters</b>.</td>
   </tr>
   <tr>
     <td><img src="./docs/img/characters.webp" alt="All characters in a grid; the ones that are owned are in colour"/></td>
@@ -89,7 +89,7 @@ Open <http://127.0.0.1:4173> and press **Board**. Under **All characters**, choo
   </tr>
   <tr>
     <td><img src="./docs/img/news.webp" alt="Official news in a list, each with its date and its source"/></td>
-    <td><img src="./docs/img/phone.webp" alt="The lobby, all characters, and Castorice in a narrow window"/></td>
+    <td><img src="./docs/img/phone.webp" alt="The control room, all characters, and Castorice in a narrow window"/></td>
   </tr>
   <tr>
     <td><b>Read the news.</b> Leaks have their own tab, with a source and a reliability. They never appear under Upcoming.</td>
@@ -99,11 +99,15 @@ Open <http://127.0.0.1:4173> and press **Board**. Under **All characters**, choo
 
 | To | Do this |
 |---|---|
+| Go back to the control room | click the left or right side of the picture, or press Escape |
+| Turn the music on or off | **Music**, at the top right |
 | Skip the warp or a flight | click, or press Enter or Escape |
 | Go to the next character | arrow keys, in all four directions |
 | Close a character | Escape, or **Close** |
 | Add a missing picture | drop it on the character |
 | Move your roster to another computer | export and import under **My characters** |
+
+The music is off until you turn it on. It is a calm loop, and from outside it sounds as if it came through the hull.
 
 If movement is not smooth, the app lowers its own detail. If your system asks for reduced motion, the flights become short fades.
 
@@ -200,16 +204,17 @@ npm run typecheck
 
 | Folder | What is in it |
 |---|---|
-| [`src/scene/`](src/scene/) | the ship, the warp and the rooms: three.js and custom shaders |
+| [`src/scene/`](src/scene/) | the ship, the warp, the control room, the planets and the telescope: three.js and custom shaders |
 | [`src/`](src/) | the pages, animated with GSAP |
 | [`server/`](server/) | the server, the adviser and the command line |
 | [`shared/`](shared/) | the odds and rates, and what the server and the pages agree on |
 | [`video/`](video/) | the trailer: filmed from the app frame by frame, with generated music |
+| [`scripts/soundtrack.py`](scripts/soundtrack.py) | makes the music of the app, without samples |
 | [`.claude/skills/hsr/`](.claude/skills/hsr/) | how Claude Code should handle your roster |
 
 ## Credits
 
-Character data and splash art come from [StarRailRes](https://github.com/Mar-7th/StarRailRes); you download them yourself. The rooms owe a lot to [basement.studio](https://basement.studio); none of their code or assets are used. The fonts are [Mona Sans and Hubot Sans](https://github.com/github/mona-sans).
+Character data and splash art come from [StarRailRes](https://github.com/Mar-7th/StarRailRes); you download them yourself. The way the camera moves from place to place is inspired by [basement.studio](https://basement.studio); none of their code or assets are used. The music in the app and in the trailer is made by the scripts in this repository. The fonts are [Mona Sans and Hubot Sans](https://github.com/github/mona-sans).
 
 This is an unofficial fan project. It is not connected to HoYoverse or approved by them. *Honkai: Star Rail*, its names, characters and art are Copyright © COGNOSPHERE. All Rights Reserved. Characters from collaborations belong to their own owners. This project is free and earns nothing.
 

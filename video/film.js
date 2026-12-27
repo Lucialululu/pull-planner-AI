@@ -3,7 +3,7 @@ import gsap from '/node_modules/gsap/index.js'
 /* 112.5 bpm: one beat is 32 frames, one bar 128. Everything that happens, happens on a beat. */
 const FPS = 60, BEAT = 32 / 60
 const T = (bar, beat = 0) => (bar * 4 + beat) * BEAT
-const END = T(19, 1.5)
+const END = T(22, 1.5)
 const $ = (s) => document.querySelector(s)
 const cues = [] // sound cues, read by audio.py
 const cue = (t, name, v = 0) => cues.push({ t, name, v })
@@ -19,7 +19,7 @@ const shotAt = (t) => SHOTS.findLast(([from]) => from <= t + 1e-6)[1]
 const one = (name, s) => win(name).document.querySelector(s)
 const press = (name, key) => { const w = win(name); (w.document.activeElement ?? w.document.body).dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })) }
 
-const BOARD = T(2, 1), DROP = T(4), DOOR = T(5), ADD = T(7), OPEN = T(8), TEAM = T(9, 2), ASK = T(12), VERDICT = T(14), ROOMS = T(15), LEAVE = T(16, 2.5), LAST = T(18)
+const BOARD = T(2, 1), DROP = T(4), DOOR = T(5), ADD = T(7), OPEN = T(8), TEAM = T(9, 2), ASK = T(12), VERDICT = T(14), ROOMS = T(15), HATCH = T(15, 1), SPACE = T(17, 2), PLANET = T(17, 3), BACK = T(19, 2), LEAVE = T(19, 2.5), LAST = T(21)
 const ADDS = 7
 
 /* ---------- Lettering: letters come out of the warp, drawn out sideways, and snap to their width ---------- */
@@ -71,13 +71,14 @@ function build() {
   say('Is she worth your jades?', { from: ASK, to: T(12, 2.6), scrim: 0.7 })
   cue(ASK, 'question'); cue(T(13), 'click'); cue(T(13), 'think'); cue(VERDICT, 'verdict')
 
-  ;[ROOMS, T(15, 2), T(16)].forEach((t, i) => cue(t, 'room', i))
+  cue(ROOMS, 'room'); cue(HATCH, 'click'); cue(HATCH, 'climb'); cue(T(16, 3), 'arrive', 0)
+  cue(SPACE, 'room'); cue(PLANET, 'click'); cue(PLANET, 'space'); cue(T(18, 3), 'arrive', 1)
   cue(LEAVE, 'click'); cue(LEAVE, 'leave'); cue(LAST, 'end')
   // a short breath of dark in every cut
-  for (const t of [TEAM, ASK, ROOMS, T(15, 2), T(16), T(16, 2)]) tl.fromTo('#dark', { opacity: 0.75 }, { opacity: 0, duration: 0.3, ease: 'power2.out', immediateRender: false }, t)
+  for (const t of [TEAM, ASK, ROOMS, SPACE, BACK]) tl.fromTo('#dark', { opacity: 0.75 }, { opacity: 0, duration: 0.3, ease: 'power2.out', immediateRender: false }, t)
 
   say('Pull planner', { from: LAST, size: 236, y: 500 })
-  say('Board the ship. See who is worth your jades.', { from: T(18, 1), size: 46, y: 672, small: true })
+  say('Board the ship. See who is worth your jades.', { from: T(21, 1), size: 46, y: 672, small: true })
   tl.to('#dark', { opacity: 1, duration: 0.8, ease: 'power1.in' }, END - 0.85)
 }
 
@@ -96,7 +97,7 @@ function camera() {
   shot(T(13, 2.8), 0.62, { x: 860, y: 300, z: 1.4 }, 'power2.in')
   tl.fromTo(cam, { x: 905, y: 250, z: 2.5 }, { z: 1.72, duration: 0.6, ease: 'expo.out', immediateRender: false }, VERDICT)
   shot(VERDICT + 0.6, 1.4, { x: 880, y: 285, z: 1.6 }, 'none')
-  for (const t of [ROOMS, T(15, 2), T(16), T(16, 2)]) tl.fromTo(cam, { x: 640, y: 360, z: 1.16 }, { z: 1, duration: 1.05, ease: 'expo.out', immediateRender: false }, t)
+  for (const t of [ROOMS, SPACE, BACK]) tl.fromTo(cam, { x: 640, y: 360, z: 1.16 }, { z: 1, duration: 1.05, ease: 'expo.out', immediateRender: false }, t)
 }
 function view() {
   const s = 1.5 * cam.z, w = 960 / s, h = 540 / s
@@ -111,16 +112,17 @@ const TEAM_OF = ['Castorice', 'Evernight', 'Cyrene', 'Hyacine']
 const pick = (name) => `.picker-list button[aria-label^="${name},"]`
 const PATH = [
   [0, 420, 520], [2, 760, 420], [T(1, 3), 900, 380], [BOARD - 0.25, '.lead'], [BOARD, '.lead'], [T(3), 760, 400], [DROP, 700, 420],
-  [T(4, 1), 800, 500], [T(4, 2), 806, 494], [DOOR - 0.2, 307, 390], [DOOR, 307, 390], [DOOR + 0.8, 520, 380], [T(6), 700, 430], [T(6, 2.4), '.box-button.lead'], [T(6, 3), '.box-button.lead'],
+  [T(4, 1), 640, 560], [T(4, 2), 560, 520], [T(4, 3), 240, 372], [DOOR, 236, 366], [DOOR + 0.8, 520, 380], [T(6), 700, 430], [T(6, 2.4), '.box-button.lead'], [T(6, 3), '.box-button.lead'],
   ...Array.from({ length: ADDS }, (_, i) => [ADD + i * BEAT / 2, card(SWEEP[i])]),
   [OPEN - 0.12, card(1)], [OPEN, card(1)], [OPEN + 0.9, 900, 420], [T(9, 1.9), 760, 380],
   [TEAM, 900, 300], [T(10) - 0.2, '.box-button.lead'], [T(10), '.box-button.lead'],
   [T(10, 2), pick(TEAM_OF[0])], [T(10, 3), pick(TEAM_OF[1])], [T(11), pick(TEAM_OF[2])], [T(11, 1), pick(TEAM_OF[3])],
   [T(11, 2.7), '.team .switch'], [T(11, 3), '.team .switch'], [T(12) - 0.05, 560, 420],
   [ASK, 980, 300], [T(12, 3.5), '.ask .lead'], [T(13), '.ask .lead'], [T(13, 2), 900, 560], [VERDICT, 1010, 480], [ROOMS - 0.05, 1040, 420],
-  [ROOMS, 480, 300], [T(15, 2), 820, 330], [T(16), 560, 380], [T(16, 2), '.outside-view'], [LEAVE, '.outside-view'], [LEAVE + 1.4, 860, 420], [LAST + 1, 700, 360], [END, 560, 420], [END + 1, 520, 420],
+  [ROOMS, 720, 330], [HATCH - 0.15, 644, 176], [HATCH, 642, 172], [HATCH + 2, 820, 590], [SPACE - 0.05, 850, 610],
+  [SPACE, 600, 420], [PLANET - 0.15, 546, 372], [PLANET, 544, 370], [PLANET + 1.8, 900, 600], [BACK - 0.05, 930, 615], [BACK, '.outside-view'], [LEAVE, '.outside-view'], [LEAVE + 1.4, 860, 420], [LAST + 1, 700, 360], [END, 560, 420], [END + 1, 520, 420],
 ]
-const CLICKS = [BOARD, DOOR, T(6, 3), ...Array.from({ length: ADDS }, (_, i) => ADD + i * BEAT / 2), OPEN, T(10), T(10, 2), T(10, 3), T(11), T(11, 1), T(11, 3), T(13), LEAVE]
+const CLICKS = [BOARD, DOOR, T(6, 3), ...Array.from({ length: ADDS }, (_, i) => ADD + i * BEAT / 2), OPEN, T(10), T(10, 2), T(10, 3), T(11), T(11, 1), T(11, 3), T(13), HATCH, PLANET, LEAVE]
 const last = new Map()
 function place(p, shot) {
   if (typeof p[1] !== 'string') return p.slice(1)
@@ -174,8 +176,8 @@ function script() {
   // the answer waits for its beat
   at(VERDICT - 1 / FPS, async () => { while ((await (await fetch('/api/update')).json()).job.state === 'running') await rest(100); release() })
   at(VERDICT, () => win('next').scrollTo(0, topOf('next', '.ask', 90)))
-  // from room to room without the flight: the camera is there at once
-  ;[[ROOMS, '/upcoming'], [T(15, 2), '/news'], [T(16), '/mine'], [T(16, 2), '/']].forEach(([t, path]) => { at(t - 3 / FPS, () => go(path)); at(t, () => press('app', 'Escape')) })
+  // back in the control room without the flight: the camera is there at once
+  for (const t of [SPACE, BACK]) { at(t - 3 / FPS, () => go('/')); at(t, () => press('app', 'Escape')) }
   at(LEAVE + 1.2, () => hold('app', true))
   todo.sort((a, b) => a.t - b.t)
 }

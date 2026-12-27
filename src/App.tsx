@@ -16,6 +16,7 @@ import { show, skip, study, useStage } from './state/stage'
 import { Cursor } from './ui/Cursor'
 import { Guard } from './ui/Guard'
 import { magnets } from './ui/magnets'
+import { Music } from './ui/Music'
 import { Roll } from './ui/Roll'
 import { WayBack } from './ui/WayBack'
 
@@ -116,6 +117,7 @@ export function App() {
             <NavLink to="/characters"><Roll>All characters</Roll></NavLink>
             <NavLink to="/mine"><Roll>My characters</Roll></NavLink>
             <JobNote />
+            <Music />
           </nav>
           {canDraw && <WayBack />}
           <Guard key={pathname.split('/')[1]}><Routes>

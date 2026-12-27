@@ -150,7 +150,7 @@ export function insideReady() {
 let cutShort = -Infinity
 export function board() {
   const { place, view } = useStage.getState()
-  // the click that cut the way out short may end on the ship
+  // whoever cut the way out short with a click may click once more, right where the button appears
   if (place !== 'ship' || jump.mode || performance.now() - cutShort < 600) return
   flight.t = 1
   if (still.matches) {

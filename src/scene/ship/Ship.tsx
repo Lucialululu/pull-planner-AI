@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { board, jump, study, useStage } from '../../state/stage'
+import { jump, study } from '../../state/stage'
 import { still } from '../../state/input'
 import { makeCosmosMaterial, syncCosmosMaterial } from '../cosmos/cosmosMaterial'
 import { jumpFov } from '../jump/Tunnel'
@@ -126,8 +126,6 @@ export function Ship() {
     return () => void places.delete('ship')
   }, [lines, skin, sky, windows, dome, ember, engines, plume])
 
-  const { point } = useStage.getState()
-  const here = () => useStage.getState().place === 'ship' && !jump.mode
   return (
     <group ref={group}>
       <mesh material={sky} frustumCulled={false} renderOrder={-10}>
@@ -144,15 +142,6 @@ export function Ship() {
             <mesh key={at.join()} geometry={plumeShape} material={plume} position={at} scale={size} rotation-x={Math.PI / 2} renderOrder={5} />
           ))}
           <mesh geometry={built.lines} material={lines} frustumCulled={false} renderOrder={10} raycast={() => null} />
-          {/* what the mouse can hit: simple shapes, never drawn */}
-          <group
-            onPointerOver={(e) => { if (here()) { e.stopPropagation(); point('ship') } }}
-            onPointerOut={() => here() && point(null)}
-            onClick={() => here() && board()}
-          >
-            <mesh visible={false} position={[0, 0.1, 1.6]}><boxGeometry args={[1.6, 1.2, 12.8]} /></mesh>
-            <mesh visible={false} position={[0, 0.1, -0.9]}><boxGeometry args={[9.4, 1.3, 4.6]} /></mesh>
-          </group>
         </group>
       </group>
     </group>

@@ -72,6 +72,19 @@ code { padding: 0.1em 0.4em; border: 1px solid var(--faint); font-size: 0.9em; }
 .roll i::after { content: attr(data-l); position: absolute; left: 0; top: 100%; color: var(--ember); }
 a.active .roll i { transform: translateY(-100%); }
 
+/* the music: four bars that lie flat while it is off */
+.music { position: relative; top: 1px; margin-left: auto; padding: 0.5rem 0; display: flex; align-items: center; gap: 0.6rem; border: 0; background: none; color: var(--quiet); font: inherit; line-height: 1.5; cursor: pointer; pointer-events: auto; transition: color 0.18s; }
+.music:hover { color: var(--ink); }
+.music[aria-pressed='true'] { color: var(--ember); }
+.job + .music { margin-left: 0; }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 15px; }
+.bars i { width: 3px; height: 100%; background: currentColor; transform: scaleY(0.2); transform-origin: bottom; transition: transform 0.4s; }
+.music[aria-pressed='true'] .bars i { transform: scaleY(0.6); animation: bar 1.58s ease-in-out infinite alternate; }
+.music .bars i:nth-child(2) { animation-duration: 0.79s; }
+.music .bars i:nth-child(3) { animation-duration: 1.18s; }
+.music .bars i:nth-child(4) { animation-duration: 0.95s; }
+@keyframes bar { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
+
 .layer {
   position: absolute;
   inset: 0 0 auto;
@@ -640,6 +653,7 @@ html:has(.sure) { overflow: hidden; }
 }
 @media (max-width: 480px) {
   .nav { gap: 9px; padding: 0 14px; font-size: 0.79rem; }
+  .music .word { display: none; }
   .sure-body { padding: 1.6rem 1.3rem 1.5rem; }
   .sure-answers .box-button { flex: 1; padding: 0 0.6rem; white-space: nowrap; }
 }
@@ -650,5 +664,6 @@ html:has(.sure) { overflow: hidden; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
   .card .art img, .card .drawn { transition: opacity 0.15s, filter 0.15s !important; }
   .cursor { transition: none !important; }
+  .bars i { animation: none !important; }
   .layer, .layer[data-shown='true'] { transition: opacity 0.3s !important; transition-delay: 0s; }
 }

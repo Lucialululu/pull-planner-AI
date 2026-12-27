@@ -5,7 +5,7 @@ import numpy as np
 
 SR, BEAT = 48000, 32 / 60          # 112.5 bpm: one beat is 32 frames of the film
 T = lambda bar, beat=0.0: (bar * 4 + beat) * BEAT
-DUR = T(19, 1.5)
+DUR = T(22, 1.5)
 N = int(SR * DUR)
 rng = np.random.default_rng(9)
 music, bed, fx, duck = np.zeros((N, 2)), np.zeros((N, 2)), np.zeros((N, 2)), np.ones(N)
@@ -166,23 +166,28 @@ put(music, T(13), wind, 0.55, turn)
 for k in range(15): put(music, T(13) + k * BEAT / 4, hat(0.03), 0.06 + 0.012 * k, 0.4 * (-1) ** k)
 for k in range(10): put(music, T(13, 2) + k * BEAT / (4 if k < 8 else 8) * (1 if k < 8 else 2), snare(), 0.08 + 0.03 * k) if k < 7 else None
 
-# bars 14 to 16.5: the answer, then room after room
-groove(14, 16.5, drive=1.4, fill=False, kicks=(0, 1.5, 2, 2.5), base=14)
-tune(14, [(0, 1.4, 80), (1.5, .4, 83), (2, .9, 85), (3, .4, 83), (3.5, .4, 80), (4, 1.4, 81), (5.5, .4, 80), (6, .9, 76), (7, .4, 78), (7.5, .4, 80), (8, 1.9, 81), (10, .6, 80)], 0.34)
-# 16.5 to 18: back through the warp
-wind, turn = riser(T(18) - T(16, 2.5) - 0.06)
-put(music, T(16, 2.5), wind, 0.55, turn)
-put(bed, T(16, 2.5), pad([44, 51, 56, 60, 63], T(18) - T(16, 2.5), 1300, 0.1, 0.05), 1.3)
+# bars 14 to 15.25: the answer; to 17: weightless, up through the hatch; to 19.5: out of the window
+groove(14, 15.25, drive=1.4, fill=False, kicks=(0, 1.5, 2, 2.5), base=14)
+groove(15.25, 17, arps=1.3, kicks=(0,), drive=0.6, base=14)
+for k in range(14): echo(bed, T(15, 1) + k * BEAT / 2, bell(CHORD[1 if k < 6 else 2][k % 5] + 12 * (1 + k // 5), 0.8), 0.1, 0.6 * (-1) ** k, 2)
+put(music, T(17), crash(1.6), 0.2)
+groove(17, 19.5, drive=1.5, fill=False, kicks=(0, 1.5, 2, 2.5), base=14)
+tune(14, [(0, 1.4, 80), (1.5, .4, 83), (2, .9, 85), (3, .4, 83), (3.5, .4, 80), (4, 1.4, 81)], 0.34)
+tune(17, [(0, 1.4, 80), (1.5, .4, 78), (2, .9, 75), (3, .9, 78), (4, 1.4, 80), (5.5, .4, 83), (6, .9, 85), (7, .9, 88), (8, 1.9, 85)], 0.34)
+# 19.5 to 21: back through the warp
+wind, turn = riser(T(21) - T(19, 2.5) - 0.06)
+put(music, T(19, 2.5), wind, 0.55, turn)
+put(bed, T(19, 2.5), pad([44, 51, 56, 60, 63], T(21) - T(19, 2.5), 1300, 0.1, 0.05), 1.3)
 for k in range(10):
-    b = 68 + k * 0.5 if k < 4 else 70 + (k - 4) * 0.25
-    if b < 71.6: put(music, b * BEAT, tom(76 + 9 * k), 0.3 + 0.03 * k, 0.5 * (-1) ** k)
-# 18: the name, ringing out
+    b = 80 + k * 0.5 if k < 4 else 82 + (k - 4) * 0.25
+    if b < 83.6: put(music, b * BEAT, tom(76 + 9 * k), 0.3 + 0.03 * k, 0.5 * (-1) ** k)
+# 21: the name, ringing out
 last = [37, 49, 56, 61, 63, 64, 68]
-rest = DUR - T(18); x = tt(rest)
+rest = DUR - T(21); x = tt(rest)
 ring = sum(saw(hz(m), rest, 2200, dd) for m in last for dd in (-.004, .005)) * np.exp(-x * 0.85) * 0.05
-put(bed, T(18), fade(ring, 0.004, 1.0), 1.5)
-put(bed, T(18), fade(np.sin(2 * np.pi * hz(25) * x) * np.exp(-x * 0.9), 0.01, 0.8), 0.55)
-for k in range(7): echo(bed, T(18, 1 + k * 0.5), bell([80, 85, 87, 92, 88, 87, 85][k], 1.0), 0.13 * 0.9 ** k, 0.6)
+put(bed, T(21), fade(ring, 0.004, 1.0), 1.5)
+put(bed, T(21), fade(np.sin(2 * np.pi * hz(25) * x) * np.exp(-x * 0.9), 0.01, 0.8), 0.55)
+for k in range(7): echo(bed, T(21, 1 + k * 0.5), bell([80, 85, 87, 92, 88, 87, 85][k], 1.0), 0.13 * 0.9 ** k, 0.6)
 music += bed * duck[:, None]
 
 # ------------------------------------------------------------------ the picture's own sounds
@@ -221,6 +226,11 @@ for c in json.load(open(sys.argv[1])):
     elif name == 'think':
         for k in range(7): put(fx, t + k * BEAT / 2, blip(68 + (k % 2) * 7, 0.1), 0.16, 0.3 * (-1) ** k)
     elif name == 'room': before(t, 0.45, 0.4); put(fx, t, boom(0.8, 44), 0.6); put(fx, t, crash(0.6), 0.14)
+    elif name == 'climb':
+        wind, turn = riser(3.0); put(fx, t, wind, 0.3, turn)
+        for k in range(12): put(fx, t + k * BEAT / 2, bell([61, 64, 68, 73, 76, 80, 85, 88, 92, 97, 100, 104][k], 0.9), 0.05 + 0.006 * k, 0.5 * (-1) ** k)
+    elif name == 'space': put(fx, t, boom(1.6, 40), 0.5); put(fx, t, whoosh(2.6, 0.45), 0.6, np.linspace(0.5, -0.4, int(SR * 2.6)))
+    elif name == 'arrive': put(fx, t, boom(1.8, [44, 37][v]), 0.55); put(fx, t, crash(1.4), 0.13); echo(fx, t, bell([85, 80][v], 1.2), 0.16, 0.4, 3)
     elif name == 'leave': put(fx, t, faller(0.8)[0], 0.4)
     else: raise SystemExit(f'No sound for {name}')
 
