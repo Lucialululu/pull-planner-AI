@@ -18,7 +18,7 @@ async function open(query, viewport = { width: 1440, height: 900 }, options = {}
   page.on('pageerror', (e) => { failed = true; console.log('[page error]', e.message) })
   page.on('console', (m) => {
     if (m.type() === 'error') { failed = true; console.log('[error]', m.text().slice(0, 1500)) }
-    else if (m.text().includes('triangles')) console.log(m.text())
+    else if (m.text().includes('segments')) console.log(m.text())
   })
   await page.goto(`${base}/${query}`, { waitUntil: 'networkidle' })
   await page.addStyleTag({ content: '[id^="leva"], .leva-c-kWgxhW { display: none !important }' })
@@ -40,7 +40,7 @@ if (want('ship')) {
   await shot(p, 'ship-awake')
   await p.close()
 }
-for (const [name, path] of [['lobby', '?inside'], ['upcoming', 'upcoming'], ['news', 'news/official'], ['office', 'characters'], ['quarters', 'mine']]) if (want('rooms') || want(name)) {
+for (const [name, path] of [['control', '?inside'], ['upcoming', 'upcoming'], ['news', 'news/official'], ['leaks', 'news/leaks'], ['archive', 'characters'], ['quarters', 'mine']]) if (want('rooms') || want(name)) {
   const p = await open(path)
   await shot(p, name)
   await p.close()
@@ -56,13 +56,13 @@ if (want('jump')) {
   }
   await p.close()
 }
-if (want('small')) for (const [q, n] of [['', 'ship'], ['?inside', 'lobby'], ['characters', 'office']]) {
+if (want('small')) for (const [q, n] of [['', 'ship'], ['?inside', 'control'], ['characters', 'archive']]) {
   const p = await open(q, { width: 430, height: 860 })
   await shot(p, `small-${n}`)
   await p.close()
 }
 for (const [name, path, viewport] of [
-  ['characters', 'characters'], ['panel', 'characters/1310'], ['mine', 'mine'], ['banners', 'upcoming'], ['leaks', 'news/leaks'], ['review', 'update'],
+  ['characters', 'characters'], ['panel', 'characters/1310'], ['mine', 'mine'], ['review', 'update'],
   ['small-characters', 'characters', { width: 430, height: 860 }], ['small-mine', 'mine', { width: 430, height: 860 }],
 ]) if (want(name)) {
   const p = await open(path, viewport)

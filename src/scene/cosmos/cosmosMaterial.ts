@@ -5,16 +5,15 @@ import { config } from '../scene.config'
  * The soft, grainy gradient. Three uses:
  *  sky    full screen behind the ship, gathered around its middle
  *  glass  seen through a window: follows the view direction, so it feels far away
- *  glow   on small windows, engines and floors: follows the object itself
+ *  glow   on the windows and engines of the ship: follows the object itself
  */
-export type CosmosMode = 'sky' | 'glass' | 'glow'
+type CosmosMode = 'sky' | 'glass' | 'glow'
 
 const vertexShader = /* glsl */ `
 varying vec3 vWorld;
 varying vec3 vLocal;
 varying vec2 vScreen;
 varying float vFacing;
-uniform vec2 uSnap; // half the size of the small picture of a low-poly room, or 0
 void main() {
   vLocal = position;
   vFacing = 1.0;
@@ -29,11 +28,7 @@ void main() {
     #ifdef GLOW
       vFacing = dot(normalize(normalMatrix * normal), normalize(-(viewMatrix * w).xyz));
     #endif
-    vec4 eye = viewMatrix * w;
-    // corners settle on pixels there; it stands a little clear of the wall behind it, which moves as well
-    if (uSnap.x > 0.0) eye.xyz *= 1.0 - 0.25 / max(length(eye.xyz), 1.0);
-    gl_Position = projectionMatrix * eye;
-    if (uSnap.x > 0.0 && gl_Position.w > 0.5) gl_Position.xy = floor(gl_Position.xy / gl_Position.w * uSnap + 0.5) / uSnap * gl_Position.w;
+    gl_Position = projectionMatrix * viewMatrix * w;
     vScreen = gl_Position.xy / gl_Position.w;
   #endif
 }
@@ -83,7 +78,7 @@ const fragmentShader = /* glsl */ `
 ${cosmosGlsl}
 uniform float uAspect, uHaze;
 uniform vec2 uCenter, uShake;
-uniform vec3 uFade; // glow only: centre height or radius fade, see below
+uniform vec3 uFade; // see below
 varying vec3 vWorld;
 varying vec3 vLocal;
 varying vec2 vScreen;
@@ -121,8 +116,7 @@ void main() {
       // markings and lamps: always warm, and the same on both sides of the ship
       vec3 q = vec3(abs(vLocal.x), vLocal.y, vLocal.z) * uFade.x;
       c = mix(uBody * 1.25, uAccent, smoothstep(0.3, 0.72, soft(q + vec3(5.2, 1.7, uTime * 2.0))));
-    } else if (uFade.z > 2.5) c = mix(uBody, uAccent, 0.35);
-    else c = cosmos(vLocal * uFade.x);
+    } else c = cosmos(vLocal * uFade.x);
   #endif
   #ifdef SKY
     vec2 s = (vScreen - uCenter) * vec2(uAspect, 1.0);
@@ -133,9 +127,8 @@ void main() {
     amount *= uHaze * pow(1.0 - smoothstep(0.0, 1.0, r / (uFade.y * 2.3)), 1.9);
   #endif
   #ifdef GLOW
-    // y is the length of the fade and z what it follows: -1 marking, 0 none, 1 radius, 2 height downwards, 3 the same for the beam of a lamp
+    // z says what it is: -1 a marking, 0 glass, 2 a flame that fades downwards over the length y
     if (uFade.z > 1.5) amount *= pow(clamp(1.0 + vLocal.y / uFade.y, 0.0, 1.0), 2.2) * pow(abs(vFacing), 2.5);
-    else if (uFade.z > 0.5) amount *= pow(clamp(1.0 - length(vLocal.xz - vec2(0.0, -uFade.y * 0.55)) / uFade.y, 0.0, 1.0), 1.5);
   #endif
   c *= amount * mix(1.0, g * 2.0, uGrain);
   gl_FragColor = vec4(c + light, 1.0);
@@ -173,7 +166,6 @@ export function makeCosmosMaterial(mode: CosmosMode, fade: [number, number, numb
     uniforms: {
       ...cosmosUniforms(),
       uShake: { value: new THREE.Vector2() },
-      uSnap: { value: new THREE.Vector2() },
       uAspect: { value: 1 },
       uCenter: { value: new THREE.Vector2() },
       uHaze: { value: 1 },

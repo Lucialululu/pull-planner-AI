@@ -1,16 +1,16 @@
 import * as THREE from 'three'
 
-/** Where the camera stands and how it looks. It never leans, so two angles are enough. */
-export type Pose = { p: THREE.Vector3; yaw: number; pitch: number; fov: number; near: number; far: number; drift: number; end: number }
-export const makePose = (): Pose => ({ p: new THREE.Vector3(), yaw: 0, pitch: 0, fov: 40, near: 1, far: 2, drift: 0, end: 1 })
-const NUMBERS = ['yaw', 'pitch', 'fov', 'near', 'far', 'drift', 'end'] as const
+/** Where the camera stands and how it looks. It never leans, so two angles are enough. `up` moves the picture down in its frame, to see more of what is above without tilting. */
+export type Pose = { p: THREE.Vector3; yaw: number; pitch: number; fov: number; up: number; drift: number; end: number }
+export const makePose = (): Pose => ({ p: new THREE.Vector3(), yaw: 0, pitch: 0, fov: 40, up: 0, drift: 0, end: 1 })
+const NUMBERS = ['yaw', 'pitch', 'fov', 'up', 'drift', 'end'] as const
 export function copyPose(a: Pose, out: Pose) {
   out.p.copy(a.p)
   for (const k of NUMBERS) out[k] = a[k]
 }
 
 /** Metres that turning by one radian counts for: the more, the longer the camera takes to turn. */
-const TURN = 7
+const TURN = 3
 
 /** A smooth curve through values at rising places that never swings past them. */
 function through(x: number[], y: number[]) {
@@ -34,7 +34,7 @@ function through(x: number[], y: number[]) {
 /** One movement of the camera through all the poses given. Turning and walking are spread evenly over it. */
 export function makeTrack(poses: Pose[]) {
   // two poses on the same spot would make a corner
-  const keys = poses.filter((k, i) => i === 0 || i === poses.length - 1 || (k.p.distanceTo(poses[0].p) > 1.5 && k.p.distanceTo(poses[poses.length - 1].p) > 1.5))
+  const keys = poses.filter((k, i) => i === 0 || i === poses.length - 1 || (k.p.distanceTo(poses[0].p) > 0.4 && k.p.distanceTo(poses[poses.length - 1].p) > 0.4))
   const n = keys.length - 1
   const curve = new THREE.CatmullRomCurve3(keys.map((k) => k.p.clone()), false, 'centripetal')
   const each = 80

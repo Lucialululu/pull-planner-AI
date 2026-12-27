@@ -99,17 +99,64 @@ h1 {
   word-spacing: 0.05em;
   line-height: 0.94;
 }
-/* the names stand on the walls of the lobby; these links appear when the keyboard reaches them */
-.way { position: absolute; left: 50%; top: calc(var(--hero) - 150px); padding: 0.7rem 1.4rem; transform: translateX(-50%); font-family: var(--display); font-weight: 750; font-stretch: 125%; letter-spacing: -0.02em; text-decoration: none; background: var(--ink); color: #000; opacity: 0; pointer-events: none; }
-.way:focus-visible { opacity: 1; }
-.outside-view { position: absolute; right: var(--side); top: calc(var(--hero) - 64px); }
+/* the names of the places in the control room, tied to them by the scene; each appears while something points at its place */
+.name { position: absolute; left: 0; top: 0; color: var(--ink); text-decoration: none; pointer-events: none; outline-offset: 0; }
+.name span {
+  position: absolute;
+  padding: 0.62rem 1.25rem 0.66rem;
+  transform: translate(-50%, -50%) translateY(6px);
+  white-space: nowrap;
+  font-family: var(--display);
+  font-size: clamp(1.15rem, 1.75vw, 1.75rem);
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  background: rgb(11 8 7 / 0.88);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  opacity: 0;
+  transition: opacity 0.16s, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.inside[data-here='true'] .name[data-on='true'] span, .name:focus-visible span { opacity: 1; transform: translate(-50%, -50%); }
+.name:focus-visible { outline: none; }
+.name:focus-visible span { color: var(--ember); }
+/* nothing to hover with: the names stay, a little smaller */
+@media (hover: none) {
+  .name span { font-size: 0.74rem; padding: 0.36rem 0.6rem 0.4rem; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px)); transform: translate(-50%, -50%); }
+  .inside[data-shown='true'][data-here='true'] .name { pointer-events: auto; }
+  .inside[data-here='true'] .name span { opacity: 1; }
+}
+/* away from the seat: the edges of the picture lead back, its middle leads on to the page */
+.way-back { position: absolute; inset: var(--nav) 0 auto; height: calc(var(--hero) - var(--nav)); display: grid; grid-template-columns: minmax(90px, 17%) 1fr minmax(90px, 17%); pointer-events: none; opacity: 0; transition: opacity 0.3s; }
+.way-back[data-shown='true'] { opacity: 1; }
+.way-back[data-shown='true'] > * { pointer-events: auto; }
+.way-back > button { border: 0; padding: 0; background: none; cursor: pointer; }
+.way-back > button:focus-visible { outline-offset: -8px; }
+.edge { position: relative; display: flex; align-items: center; text-decoration: none; cursor: pointer; outline-offset: -8px; }
+.edge::before { content: ''; position: absolute; inset: 0; opacity: 0; background: linear-gradient(to right, rgb(240 104 58 / 0.42), rgb(240 104 58 / 0.1) 45%, transparent); transition: opacity 0.35s; }
+.edge.right { justify-content: flex-end; }
+.edge.right::before { transform: scaleX(-1); }
+.edge span { position: relative; max-width: 8.4em; padding: 0 1.5rem; font-family: var(--display); font-size: clamp(1rem, 1.35vw, 1.35rem); font-weight: 800; font-stretch: 125%; letter-spacing: -0.03em; line-height: 1.12; opacity: 0; transform: translateX(-10px); transition: opacity 0.25s, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+.edge.right span { text-align: right; transform: translateX(10px); }
+.edge:hover::before, .edge:focus-visible::before, .edge:hover span, .edge:focus-visible span { opacity: 1; }
+.edge:hover span, .edge:focus-visible span { transform: none; }
+@media (hover: none) {
+  .way-back { grid-template-columns: 0 1fr 0; }
+  .edge.right { display: none; }
+  .edge { align-items: flex-end; overflow: visible; }
+  .edge::before { display: none; }
+  .edge span { flex: none; max-width: none; margin: 0 0 16px 16px; padding: 0.5rem 0.9rem 0.55rem; white-space: nowrap; font-size: 0.86rem; background: rgb(11 8 7 / 0.88); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px)); opacity: 1; transform: none; }
+}
+.outside-view { position: absolute; right: var(--side); top: calc(var(--hero) - 72px); }
+.inside .outside-view { text-decoration: none; padding: 0.5rem 1rem 0.55rem; background: rgb(11 8 7 / 0.88); clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 11px 100%, 0 calc(100% - 11px)); }
 
 /* it steps back while the camera is on its way */
-.outside-view { transition: opacity 0.35s; }
+.inside .outside-view:hover, .inside .outside-view:focus-visible { color: var(--ember); }
+.outside-view { transition: opacity 0.35s, color 0.15s; }
 .outside-view[data-here='false'] { opacity: 0; transition-duration: 0.15s; }
 .veil { position: fixed; z-index: 1; inset: var(--nav) 0 0; background: var(--ground); opacity: 0; pointer-events: none; }
 
-/* below the lobby: the same four ways, with what is new in each */
+/* below the control room: the same ways, with what is new in each */
 .under { position: relative; pointer-events: auto; margin-top: var(--hero); padding: 0 var(--side) 80px; background: var(--ground); border-top: 1px solid var(--faint); transition: opacity 0.4s; }
 .under { min-height: calc(100vh - var(--nav)); padding-top: 3rem; }
 .under h1 { margin-top: 0; }

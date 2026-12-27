@@ -1,7 +1,7 @@
 /**
  * Every visual constant lives here. The dev-only panel changes this object in
  * place; frame loops read from it directly.
- * Lengths are metres in the rooms and arbitrary units for the ship.
+ * Lengths are metres inside the ship and arbitrary units for the ship.
  */
 
 export const config = {
@@ -16,20 +16,11 @@ export const config = {
     farTone: 0.3, // brightness at the far distance, relative to near
     color: '#f4f2ee',
   },
-  /** the dark faces between the lines, as they appear on screen */
+  /** the dark faces between the lines of the ship, as they appear on screen */
   surface: {
     shade: '#1e1512', // a face in no particular light
     haze: '#28110b', // what far things sink into
-    light: '#f3dcc8',
-    sign: '#f0683a', // letters on a wall when I point at their room
     grain: 0.16,
-  },
-  /** the low-poly rooms, drawn small and enlarged with hard pixels */
-  retro: {
-    rows: 300, // about how many pixels from top to bottom of the window
-    steps: 34, // shades per colour
-    ambient: 1,
-    haze: '#2a100c',
   },
   cosmos: {
     deep: '#100507', // nearly black, warm
@@ -77,30 +68,34 @@ export const config = {
     enginesAwake: 2.4,
     boost: 0.26, // extra line brightness when pointed at
   },
-  /** the rooms inside the ship */
-  deck: {
-    lift: 0.3, // how far doorway lines, pictures and letters come forward, clear of the large pixels behind them
-    others: 0.45, // brightness of the rooms I am not pointing at
-    glass: 0.82,
-    glassAwake: 1.25,
-    ember: 0.8, // light strips
-    emberAwake: 1.25,
-    mark: 0.42, // the hatched doorway under the mouse
-    cone: 0.75, // beams under lamps
-    glow: 0.1, // light on the floor in front of each doorway
-    glowAwake: 0.75,
-    settle: 4, // how fast the light moves from one room to another
+  /** the control room and the telescope room */
+  room: {
+    lineGain: 1.05,
+    lineNear: 8, // where lines begin to fade
+    lineFar: 34,
+    lift: 0.012, // how far lines sit in front of their own surface
+    env: 0.16, // the even light that comes from everywhere
+    sky: 0.62,
+    skyDome: 0.7,
+    stars: 1.6,
+    skyGrain: 0.35,
+    skyStart: 0.4, // which part of the drifting sky we begin with
+    screens: 0.95, // brightness of the screens
+    sharp: 1.35, // how finely the screens are drawn
+    glow: 0.2, // how far bright things shine beyond their edges
+    glowFrom: 1.05, // and from which brightness on
   },
   /**
-   * Where the camera stands for each view: place, target, and the angle it sees from top to bottom.
-   * Home is measured in the lobby, the others from the doorway of their room. `aspect` is the shape
-   * the view is composed for; narrower windows see a wider angle.
+   * Where the camera stands for each view: place, target, and the angle it sees from top to bottom,
+   * in metres, measured from the seat in the control room. `aspect` is the shape the view is
+   * composed for; narrower windows see a wider angle.
    */
-  home: { x: 0.9, y: 2.3, z: 17.2, targetX: -0.1, targetY: 7.1, targetZ: -10, fov: 48, aspect: 1.85, near: 16, far: 50, drift: 0.6 },
-  upcoming: { x: -6.9, y: 2.0, z: -12, targetX: 1.2, targetY: 3.0, targetZ: -10.5, fov: 57, aspect: 1.85, near: 7, far: 30, drift: 0.35 },
-  news: { x: 1.7, y: 1.8, z: -0.3, targetX: 0.8, targetY: 1.85, targetZ: -8.8, fov: 55, aspect: 1.95, near: 5, far: 24, drift: 0.3 },
-  archive: { x: 1.2, y: 2.0, z: 0.35, targetX: 0.65, targetY: 1.4, targetZ: -10, fov: 55, aspect: 1.85, near: 6, far: 26, drift: 0.3 },
-  quarters: { x: 0.6, y: 1.75, z: 0.4, targetX: 1.6, targetY: 1.8, targetZ: -8.6, fov: 56, aspect: 1.95, near: 5, far: 24, drift: 0.25 },
+  home: { x: 0, y: 1.62, z: 2.6, targetX: 0, targetY: 1.62, targetZ: -10, fov: 58, up: 0.13, aspect: 1.71, drift: 0.16 },
+  upcoming: { x: 0, y: 7, z: -1, targetX: 0, targetY: 7, targetZ: -11, fov: 47, up: 0.265, aspect: 1.71, drift: 0.3 },
+  news: { x: -3.6, y: 4.1, z: -27.9, targetX: -6.5, targetY: 4.7, targetZ: -40, fov: 40, up: 0, aspect: 1.6, drift: 0.7 },
+  leaks: { x: 3.6, y: 4.1, z: -27.9, targetX: 6.5, targetY: 4.7, targetZ: -40, fov: 40, up: 0, aspect: 1.6, drift: 0.7 },
+  archive: { x: -0.86, y: 2.16, z: 0.65, targetX: -2.1, targetY: 2.2, targetZ: -1.17, fov: 44, up: 0, aspect: 1.6, drift: 0.07 },
+  quarters: { x: 0.54, y: 2.2, z: 0.79, targetX: 2.05, targetY: 1.96, targetZ: -1.27, fov: 49, up: 0, aspect: 1.6, drift: 0.07 },
   jump: {
     charge: 0.55, // seconds
     leave: 0.7, // the ship shoots away, part of the run
@@ -110,7 +105,6 @@ export const config = {
     dissolve: 0.75,
     back: 0.75,
     emerge: 1.25,
-    pixel: 20, // the largest pixels on the way between the two drawing styles, in CSS pixels
     pull: 2.2, // how far the camera pulls back while charging
     shake: 0.0011,
     speed: 95, // units per second at full speed
@@ -120,11 +114,13 @@ export const config = {
     twist: 1.5, // how far the lines wind around the way, in radians
     haze: 1.15, // cosmos dragged along behind the lines
     smear: 0.5, // how far a picture is drawn out from its middle
-    roll: 0.5, // the lobby turns upright as it comes in, in radians
+    roll: 0.5, // the control room turns upright as it comes in, in radians
   },
   motion: {
-    fly: 1.9, // seconds from the lobby through a doorway, and back
-    cross: 2.8, // seconds from one room to another, by way of the lobby
+    lean: 1.7, // seconds from the seat to the screens, and back
+    space: 2.6, // out of the window to a planet, and back
+    climb: 3.2, // up through the hatch, and down again
+    cross: 3.4, // from one of these to another
     driftX: 0.55, // camera movement with the mouse
     driftY: 0.28,
     damping: 2.6, // higher follows faster

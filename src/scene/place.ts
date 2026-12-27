@@ -21,8 +21,10 @@ export type Frame = {
 export type Place = {
   group: THREE.Group
   prepare: (camera: THREE.PerspectiveCamera, f: Frame) => void
-  /** what has to be drawn before the picture itself */
-  first?: (gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) => void
+  /** draws the picture itself, into `to` or onto the screen, where one plain drawing of the scene is not enough */
+  draw?: (gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, to: THREE.WebGLRenderTarget | null) => void
+  /** gets everything ready that would take long the first time */
+  warm?: (gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) => Promise<void>
 }
 
 export const places = new Map<PlaceName, Place>()

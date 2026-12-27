@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { SKINS, type Skin } from '../retro/skins'
 
 /** Line classes, brightest first. They share one width; the tones are in scene.config.ts. */
 export const W = { section: 0, contour: 1, edge: 2, detail: 3, hair: 4 } as const
@@ -39,30 +38,17 @@ export class Sketch {
   private n2: number[] = []
   private style: number[] = []
   private panes = new Map<string, number[]>()
-  private paints: number[] = []
-  private brush: [number, number, number, number] | null = null
   private stack = [new THREE.Matrix4()]
-  private bend: { to: THREE.Matrix4; back: THREE.Matrix4; fn: (v: THREE.Vector3) => void } | null = null
 
   private get m() {
     return this.stack[this.stack.length - 1]
   }
 
-  /** Where a point ends up, after moving, turning and bending. */
-  private put(v: THREE.Vector3) {
-    v.applyMatrix4(this.m)
-    if (!this.bend) return v
-    this.bend.fn(v.applyMatrix4(this.bend.back))
-    return v.applyMatrix4(this.bend.to)
-  }
+  /** Where a point ends up, after moving and turning. */
+  private put(v: THREE.Vector3) { return v.applyMatrix4(this.m) }
 
-  /** Everything `draw` adds is bent: `fn` moves each point, in the coordinates of the place where this is called. */
-  bent(fn: (v: THREE.Vector3) => void, draw: () => void) {
-    this.bend = { to: this.m.clone(), back: this.m.clone().invert(), fn }
-    draw()
-    this.bend = null
-    return this
-  }
+  /** Where things are being drawn right now. */
+  get place() { return this.m.clone() }
 
   /** Draws `fn` moved, turned (radians) and scaled. */
   at(pos: P, fn: () => void, rot: P = [0, 0, 0], scale: number | P = 1) {
@@ -81,15 +67,6 @@ export class Sketch {
   /** Repeats around the y axis. */
   around(n: number, fn: (i: number) => void, offset = 0, sweep = Math.PI * 2) {
     for (let i = 0; i < n; i++) this.at([0, 0, 0], () => fn(i), [0, offset + (i / n) * sweep, 0])
-    return this
-  }
-
-  /** Everything `fn` adds is covered with a texture of `skins.ts` in this colour, and draws no lines. `flat`: it lies on another surface, such as a carpet. */
-  paint(skin: Skin, hex: string, fn: () => void, flat = false) {
-    const before = this.brush, c = new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace)
-    this.brush = [SKINS.indexOf(skin) + (flat ? 0.5 : 0), c.r, c.g, c.b]
-    fn()
-    this.brush = before
     return this
   }
 
@@ -117,8 +94,7 @@ export class Sketch {
       n.normalize()
       this.fill.push(...a.toArray(), ...b.toArray(), ...c.toArray())
       for (let k = 0; k < 3; k++) this.facing.push(n.x, n.y, n.z)
-      if (this.brush) for (let k = 0; k < 3; k++) this.paints.push(...this.brush)
-      if (o.silent || this.brush) continue
+      if (o.silent) continue
       for (const [p, q] of [[a, b], [b, c], [c, a]]) {
         const kp = key(p)
         const kq = key(q)
@@ -268,7 +244,6 @@ export class Sketch {
     add('aStyle', this.style, 2)
     lines.instanceCount = this.style.length / 2
     const fill = soup(this.fill).setAttribute('normal', new THREE.Float32BufferAttribute(this.facing, 3))
-    if (this.paints.length) fill.setAttribute('aPaint', new THREE.Float32BufferAttribute(this.paints, 4))
     return {
       fill,
       lines,
@@ -277,5 +252,3 @@ export class Sketch {
     }
   }
 }
-
-export type Built = ReturnType<Sketch['build']>

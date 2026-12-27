@@ -2,17 +2,17 @@ import gsap from 'gsap'
 import { create } from 'zustand'
 import { config } from '../scene/scene.config'
 import { still } from './input'
-import { spotOf } from './spots'
+import { spotOf, type SpotId } from './spots'
 
 export type PlaceName = 'ship' | 'inside' | 'tunnel'
-/** What the camera looks at inside: one of the rooms (0 is the lobby), filling the window or the top of a page. */
-export type View = { spot: number; page: boolean }
+/** What the camera looks at inside: one of the places to go to, or the whole control room (null). */
+export type View = { spot: SpotId | null; page: boolean }
 
 const params = new URLSearchParams(location.search)
-/** Dev only: ?study=<pitch>,<yaw> in degrees shows the ship alone and still, ?inside starts in the lobby. */
+/** Dev only: ?study=<pitch>,<yaw> in degrees shows the ship alone and still, ?inside starts in the control room. */
 export const study = import.meta.env.DEV && params.has('study') ? params.get('study')!.split(',').map(Number) : null
 
-// once inside, home shows the lobby for the rest of the browser session
+// once inside, home shows the control room for the rest of the browser session
 const ARRIVED = 'arrived'
 const arrived = () => sessionStorage.setItem(ARRIVED, 'yes')
 if (location.pathname !== '/' || (import.meta.env.DEV && params.has('inside'))) arrived()
@@ -22,15 +22,15 @@ const viewOf = (path: string): View => ({ spot: spotOf(path), page: path !== '/'
 type Stage = {
   place: PlaceName
   view: View
-  /** what the mouse or the keyboard points at: the ship, a room, or one of the news boards */
-  hover: string | null
+  /** what the mouse or the keyboard points at */
+  hover: 'ship' | SpotId | null
   /** nothing is moving between places */
   settled: boolean
   /** the jump is playing */
   jumping: boolean
   /** the page is scrolled past the picture, so there is nothing to draw */
   away: boolean
-  point: (at: string | null) => void
+  point: (at: 'ship' | SpotId | null) => void
 }
 
 // Everything in these objects changes every frame while something moves, so it is not React state.
@@ -40,7 +40,7 @@ export const fade: { from: PlaceName | null; view: View; t: number } = { from: n
 /** The camera on its way to the current view. `start` asks the scene to remember where it was. */
 export const flight = { t: 1, start: false }
 /**
- * The jump. The numbers run from 0 to 1. Inwards: charge, leave, tunnel, arrive. Outwards the lobby
+ * The jump. The numbers run from 0 to 1. Inwards: charge, leave, tunnel, arrive. Outwards the room
  * dissolves, the lines run backwards, and the ship comes into view: dissolve, back, emerge.
  */
 export const jump = { mode: null as null | 'charge' | 'leave' | 'tunnel' | 'arrive' | 'dissolve' | 'back' | 'emerge', out: false, charge: 0, leave: 0, speed: 0, rush: 0, twist: 0, open: 0, emerge: 0 }
@@ -84,6 +84,14 @@ function rest() {
 
 // ---------------------------------------------------------------- moving about inside
 
+/** How long the camera takes from one place to another. */
+function flightTime(a: SpotId | null, b: SpotId | null) {
+  const m = config.motion, way = b ?? a
+  if (a && b) return isPlanet(a) && isPlanet(b) ? m.space : m.cross
+  return way === 'upcoming' ? m.climb : isPlanet(way) ? m.space : m.lean
+}
+const isPlanet = (s: SpotId | null) => s === 'news' || s === 'leaks'
+
 /** The scene follows the address. */
 export function show(path: string) {
   const view = viewOf(path)
@@ -91,11 +99,11 @@ export function show(path: string) {
   if (view.spot === old.spot && view.page === old.page) return
   if (jump.mode) endJump()
   moving?.kill()
-  // the rooms and the lobby are one building: the camera goes there from wherever it is, also halfway to somewhere else
+  // it is all one ship: the camera goes there from wherever it is, also halfway to somewhere else
   if (place === 'inside' && !fade.from && !still.matches) {
     Object.assign(flight, { t: 0, start: true })
     useStage.setState({ view, hover: null, settled: false })
-    moving = gsap.to(flight, { t: 1, duration: view.spot && old.spot ? config.motion.cross : config.motion.fly, ease: 'sine.inOut', onUpdate: () => wake.invalidate(), onComplete: rest })
+    moving = gsap.to(flight, { t: 1, duration: flightTime(old.spot, view.spot), ease: 'sine.inOut', onUpdate: () => wake.invalidate(), onComplete: rest })
   } else {
     flight.t = 1
     startFade(place, old, still.matches ? 0.3 : config.motion.crossfade)

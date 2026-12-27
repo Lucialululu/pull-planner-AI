@@ -130,7 +130,7 @@ function starShape() {
   return g
 }
 
-/** The jump: nothing but light lines and the cosmos rushing past, faster and faster until the lobby comes out of them. */
+/** The jump: nothing but light lines and the cosmos rushing past, faster and faster until the control room comes out of them. */
 export function Tunnel() {
   const group = useRef<THREE.Group>(null!)
   const { haze, streaks, stars } = useMemo(() => ({ haze: makeHaze(), streaks: makeStreaks(), stars: starShape() }), [])

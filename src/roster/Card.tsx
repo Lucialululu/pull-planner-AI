@@ -2,7 +2,7 @@ import { memo, useState, type DragEvent } from 'react'
 import type { Art, Character, Entry } from '../../shared/schema.ts'
 import { useRoster } from './store'
 
-/** The frame of every picture: a rectangle with two cut corners, like the doorways of the ship. */
+/** The frame of every picture: a rectangle with two cut corners, like the panels of the ship. */
 const FRAME = 'M16 .6 H199.4 V234 L184 249.4 H.6 V16 Z'
 
 /** Drawn when there is no picture yet. */

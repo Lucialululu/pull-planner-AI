@@ -11,19 +11,20 @@ import { Coming, Upcoming } from './pages/Upcoming'
 import { useRoster } from './roster/store'
 import Stage from './scene/Stage'
 import { trackMouse } from './state/input'
-import { pageTop, spotOf } from './state/spots'
+import { pageTop, spotOf, type SpotId } from './state/spots'
 import { show, skip, study, useStage } from './state/stage'
 import { Cursor } from './ui/Cursor'
 import { Guard } from './ui/Guard'
 import { magnets } from './ui/magnets'
 import { Roll } from './ui/Roll'
+import { WayBack } from './ui/WayBack'
 
 const DevPanel = import.meta.env.DEV ? lazy(() => import('./scene/DevPanel')) : null
 
 /** Without WebGL everything still works, only the drawings are missing. */
 const hasWebGL = !!document.createElement('canvas').getContext('webgl2')
 
-/** A room starts with its scene; pages further in start with their text. Going back or forward returns to where I was. The browser's own way fails when the pages differ in height. */
+/** A page starts with its scene; pages further in start with their text. Going back or forward returns to where I was. The browser's own way fails when the pages differ in height. */
 const places = new Map<string, number>()
 function useScroll(canDraw: boolean) {
   const { pathname, key } = useLocation()
@@ -32,9 +33,10 @@ function useScroll(canDraw: boolean) {
   // the panel of a character and the two sides of the news stay where they are; an announced character is a page of its own
   const leak = /^\/news\/leaks\/./.test(pathname)
   const page = first === 'upcoming' || leak ? pathname : first
-  const spot = spotOf(pathname)
+  // the two planets share a page
+  const at = spotOf(pathname), spot = at === 'leaks' ? 'news' : at
   const further = pathname === '/update' || leak || /^\/upcoming\/./.test(pathname)
-  const latest = useRef({ page: '', spot: 0 })
+  const latest = useRef({ page: '', spot: null as SpotId | null })
   const veil = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const before = latest.current
@@ -115,6 +117,7 @@ export function App() {
             <NavLink to="/mine"><Roll>My characters</Roll></NavLink>
             <JobNote />
           </nav>
+          {canDraw && <WayBack />}
           <Guard key={pathname.split('/')[1]}><Routes>
             <Route path="/" element={<Home drawn={canDraw} />} />
             <Route path="/characters/:id?" element={<Characters />} />

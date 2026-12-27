@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { config } from '../scene.config'
 
-export type Lamp = { at: [number, number, number]; reach: number; power: number; color?: string }
+type Lamp = { at: [number, number, number]; reach: number; power: number; color: string }
 
 const LAMPS = 6
 
@@ -82,12 +82,12 @@ export function makeSurfaceMaterial() {
 }
 
 /** A colour as it appears on screen, as light of some strength. */
-export const screen = (hex: string, power: number) => { const c = new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace); return new THREE.Vector3(c.r, c.g, c.b).multiplyScalar(power) }
+const screen = (hex: string, power: number) => { const c = new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace); return new THREE.Vector3(c.r, c.g, c.b).multiplyScalar(power) }
 
 export function setLamps(m: THREE.ShaderMaterial, lamps: Lamp[]) {
   lamps.slice(0, m.uniforms.uLamp.value.length).forEach((l, i) => {
     m.uniforms.uLamp.value[i].set(...l.at, l.reach)
-    m.uniforms.uLampColor.value[i].copy(screen(l.color ?? config.surface.light, l.power))
+    m.uniforms.uLampColor.value[i].copy(screen(l.color, l.power))
   })
 }
 

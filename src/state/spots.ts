@@ -1,13 +1,19 @@
-/** The four rooms, each with a page. Shared by the scene and the pages. */
+/** The places to go to from the control room, each with a page. Shared by the scene and the pages. */
 export const SPOTS = [
-  { id: 'upcoming', name: 'Upcoming', line: 'Characters and banners that are on their way.', path: '/upcoming' },
-  { id: 'news', name: 'News', line: 'Announcements on one side, leaks on the other.', path: '/news/official' },
-  { id: 'archive', name: 'All characters', line: 'Everyone you can play, mine in colour.', path: '/characters' },
-  { id: 'quarters', name: 'My characters', line: 'Who I own, and what I have saved for the next one.', path: '/mine' },
+  { id: 'upcoming', name: 'Upcoming', path: '/upcoming' },
+  { id: 'news', name: 'News', path: '/news/official' },
+  { id: 'leaks', name: 'Leaks', path: '/news/leaks' },
+  { id: 'archive', name: 'All characters', path: '/characters' },
+  { id: 'quarters', name: 'My characters', path: '/mine' },
 ] as const
+export type SpotId = (typeof SPOTS)[number]['id']
 
-/** Where the camera stands: 0 is the lobby, 1 to 4 a room. */
-export const spotOf = (pathname: string) => SPOTS.findIndex((s) => s.path.split('/')[1] === pathname.split('/')[1].replace('update', 'news')) + 1
+/** Where the camera is for a page; null is the control room itself. */
+export function spotOf(pathname: string): SpotId | null {
+  const [, first, second] = pathname.split('/')
+  if (first === 'update' || first === 'news') return second === 'leaks' ? 'leaks' : 'news'
+  return SPOTS.find((s) => s.path === `/${first}`)?.id ?? null
+}
 
 /** The part of the window that shows the scene, in CSS pixels. The same numbers are in styles.css as --nav and --hero. */
 export const NAV = 60

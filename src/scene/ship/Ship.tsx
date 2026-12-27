@@ -146,7 +146,7 @@ export function Ship() {
           <mesh geometry={built.lines} material={lines} frustumCulled={false} renderOrder={10} raycast={() => null} />
           {/* what the mouse can hit: simple shapes, never drawn */}
           <group
-            onPointerOver={(e) => { e.stopPropagation(); if (here()) point('ship') }}
+            onPointerOver={(e) => { if (here()) { e.stopPropagation(); point('ship') } }}
             onPointerOut={() => here() && point(null)}
             onClick={() => here() && board()}
           >
