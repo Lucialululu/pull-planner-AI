@@ -32,7 +32,7 @@ export function News({ kind }: { kind: 'official' | 'leaks' }) {
                 <h2>{n.title}</h2>
                 <p>{n.summary}</p>
                 {n.reliability && <p className="belief"><Reliability level={n.reliability} /><span className="quiet">{n.reason}</span></p>}
-                <p className="foot"><SourceLink url={n.url} name={n.source} />{n.outcome === 'open' && <Link to={`/news/leaks/${id}`}>What it would mean for me</Link>}<Remove what={n.title} onRemove={() => void removeFact('news', id)} /></p>
+                <p className="foot"><SourceLink url={n.url} name={n.source} />{n.outcome === 'open' && <Link to={`/news/leaks/${id}`}>What it would mean for me</Link>}<Remove what={n.title} short={official ? 'this announcement' : 'this leak'} note={`“${n.title}”\nUpdate data may find it again.`} onRemove={() => void removeFact('news', id)} /></p>
               </div>
             </li>
           ))}

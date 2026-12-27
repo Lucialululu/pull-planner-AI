@@ -149,7 +149,7 @@ export function Coming() {
               <p>{b.start ? `${date(b.start)}${b.end ? ` to ${date(b.end)}` : ''}` : 'No date yet'}{(b.start && isExact(b.start)) || (b.end && isExact(b.end)) ? ', in the time of this computer' : ''}.{b.collaboration && ' A collaboration with another game.'}</p>
               {cones(b).length > 0 && <p className="quiet">Light cones at the same time: {names(cones(b))}.</p>}
               {b.fourStars.length > 0 && <p className="quiet">Also raised: {names(b.fourStars)}.</p>}
-              <Remove what="this banner" onRemove={() => void from.removeFact('banner', key)} />
+              <Remove what="this banner" note="Update data may find it again." onRemove={() => void from.removeFact('banner', key)} />
             </section>
           )
         })}
@@ -170,10 +170,10 @@ export function Coming() {
           <div className="own-art">
             <p className="quiet">{p.art ? 'You added this picture yourself.' : 'There is no splash art yet. Drop a picture here, or choose one.'}</p>
             <label className="text-button">{p.art ? 'Choose another' : 'Choose a picture'}<input type="file" accept="image/*" className="unseen" onChange={(e) => { const f = e.target.files?.[0]; if (f) void from.addArt(id, f); e.target.value = '' }} /></label>
-            {p.art && <button type="button" className="text-button" onClick={() => void from.removeArt(id)}>Remove it</button>}
+            {p.art && <Remove what={`your picture of ${p.name}`} note="The file you chose it from stays where it is." label="Remove it" className="" onRemove={() => void from.removeArt(id)} />}
           </div>
         )}
-        {a && !p.banners.length && id === slug(a.name) && <Remove what={p.name} onRemove={() => void from.removeFact('character', id)} />}
+        {a && !p.banners.length && id === slug(a.name) && <Remove what={p.name} note="Update data may find this character again." onRemove={() => void from.removeFact('character', id)} />}
       </div>
     </main>
   )

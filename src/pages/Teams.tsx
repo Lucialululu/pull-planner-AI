@@ -123,7 +123,7 @@ function TeamRow({ team: t, people, place, fresh, onPlace }: { team: MyTeam; peo
         <input className="team-name" aria-label="Name of the team" placeholder={t.members.length ? name : 'Name this team'} maxLength={60} value={t.name} onChange={(e) => setTeam({ ...t, name: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
         <p role="status">{status(members)}</p>
         <Switch checked={t.premium} onChange={(premium) => setTeam({ ...t, premium })}>Premium team</Switch>
-        <Remove what={name} onRemove={() => unfold(root.current!, false, () => void removeTeam(t.key))} />
+        <Remove what={name} short={t.name || t.members.length ? name : 'this team'} note={t.members.length ? 'Only the team goes. Its characters stay as they are.' : 'There is nobody in it yet.'} onRemove={() => unfold(root.current!, false, () => void removeTeam(t.key))} />
       </div>
       <ul className="places">
         {PLACES.map((i) => <Place key={i} at={i} who={members[i]} open={place === i} onOpen={() => onPlace(place === i ? null : Math.min(i, members.length))} />)}

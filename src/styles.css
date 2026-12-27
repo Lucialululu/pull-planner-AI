@@ -545,8 +545,26 @@ a.box-button { display: inline-flex; align-items: center; text-decoration: none;
 .problem { position: fixed; z-index: 7; left: var(--side); bottom: 24px; max-width: 32rem; padding: 0.7rem 1.1rem; display: flex; gap: 1.4rem; align-items: center; background: var(--raised); border: 1px solid var(--ember); }
 .problem p { margin: 0; }
 
+/* the question before something is removed */
+.sure { width: min(31rem, 100vw - 2 * var(--side)); max-width: none; margin: auto; padding: 0; border: 0; overflow: visible; background: none; color: inherit; animation: sure-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.sure::backdrop { background: rgb(5 3 3 / 0.78); animation: dim 0.25s ease-out both; }
+.sure[data-leaving='true'] { animation: sure-out 0.18s ease-in both; }
+.sure[data-leaving='true']::backdrop { animation: dim-out 0.18s ease-in both; }
+.sure-body { --cut: 22px; --edge: var(--line); --fill: var(--raised); padding: 1.9rem 2.1rem 2rem; }
+.sure h2 { margin: 0; font-size: 1.55rem; line-height: 1.15; overflow-wrap: anywhere; text-wrap: balance; }
+.sure p { margin: 0.8rem 0 1.7rem; color: var(--quiet); white-space: pre-line; }
+.sure-answers { display: flex; flex-wrap: wrap; gap: 12px; }
+.box-button.yes { --edge: var(--ember); --fill: var(--ember); color: #000; }
+.box-button.yes:hover { --edge: #ff9068; --fill: #ff9068; }
+@keyframes sure-in { from { opacity: 0; transform: translateY(18px); } }
+@keyframes sure-out { to { opacity: 0; transform: translateY(8px); } }
+@keyframes dim { from { opacity: 0; } }
+@keyframes dim-out { to { opacity: 0; } }
+html:has(.sure) { overflow: hidden; }
+
 /* the ring that follows the mouse */
 .cursor { position: fixed; z-index: 9; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
+.cursor[popover] { display: block; margin: 0; padding: 0; border: 0; background: none; overflow: visible; }
 .cursor[data-shown='true'] { opacity: 1; }
 .cursor::before { content: ''; position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 50%; transition: transform 0.18s ease-out; }
 .cursor[data-open='true']::before { transform: scale(0.4); }
@@ -575,6 +593,8 @@ a.box-button { display: inline-flex; align-items: center; text-decoration: none;
 }
 @media (max-width: 480px) {
   .nav { gap: 9px; padding: 0 14px; font-size: 0.79rem; }
+  .sure-body { padding: 1.6rem 1.3rem 1.5rem; }
+  .sure-answers .box-button { flex: 1; padding: 0 0.6rem; white-space: nowrap; }
 }
 @media (max-aspect-ratio: 1/1) {
   .board { top: auto; bottom: 7vh; right: 24px; }

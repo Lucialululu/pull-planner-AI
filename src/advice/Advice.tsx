@@ -126,7 +126,7 @@ function Result({ saved: s, target, speculative, onLike, onRemove }: { saved: Sa
       {o.eidolonVsNew && <><h3>Or more of someone you own</h3><p>{o.eidolonVsNew}</p></>}
       {o.noBanner.length > 0 && <><h3>Better, but without a banner for now</h3><ul className="known">{o.noBanner.map((x) => <li key={x.id + x.what}><b>{x.name}, {x.what}.</b> {x.why}</li>)}</ul></>}
       {o.unknowns.length > 0 && <><h3>What is not certain</h3><ul className="known">{o.unknowns.map((x) => <li key={x}>{x}</li>)}</ul></>}
-      <p className="foot quiet"><span>Claude {s.model[0].toUpperCase() + s.model.slice(1)}, {ago(s.made, now)}. A reasoned opinion, not a damage simulation.</span><Remove what="this advice" onRemove={onRemove} /></p>
+      <p className="foot quiet"><span>Claude {s.model[0].toUpperCase() + s.model.slice(1)}, {ago(s.made, now)}. A reasoned opinion, not a damage simulation.</span><Remove what="this advice" note="It is gone for good. You can ask Claude again at any time." onRemove={onRemove} /></p>
     </article>
   )
 }

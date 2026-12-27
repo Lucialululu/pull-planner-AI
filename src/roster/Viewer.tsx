@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { Build } from '../../shared/schema.ts'
 import { still } from '../state/input'
 import { Choice, Switch } from '../ui/fields'
+import { Remove } from '../ui/Remove'
 import { Sharp } from '../ui/Sharp'
 import { useDrop } from './Card'
 import { artOf, entryOf, useRoster } from './store'
@@ -287,7 +288,7 @@ function Details({ id }: { id: string }) {
             {c.ownArt ? 'Choose another' : 'Choose a picture'}
             <input type="file" accept="image/*" className="unseen" onChange={(ev) => { const f = ev.target.files?.[0]; if (f) void addArt(id, f); ev.target.value = '' }} />
           </label>
-          {c.ownArt && <button type="button" className="text-button" onClick={() => void removeArt(id)}>Remove it</button>}
+          {c.ownArt && <Remove what={`your picture of ${c.name}`} note="The file you chose it from stays where it is." label="Remove it" className="" onRemove={() => void removeArt(id)} />}
         </div>
       )}
     </div>
